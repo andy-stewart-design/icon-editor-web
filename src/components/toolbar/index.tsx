@@ -100,74 +100,74 @@ export default function Toolbar() {
 
   return (
     <div className={s.toolbar}>
-      <Popover.Root>
-        <Popover.Trigger className={s.button}>Menu</Popover.Trigger>
-        <Popover.Portal>
-          <Popover.Positioner sideOffset={2} align="start">
-            <Popover.Popup className={s.popover}>
-              <Popover.Viewport className={s.viewport}>
-                {/*<Popover.Title />
-                <Popover.Description />*/}
-                <button onClick={newDocument}>New document</button>
-                <button
-                  disabled={editing}
-                  onClick={() => {
-                    const { doc, activeBoardId } = store.getState();
-                    store.dispatch(addArtboard(doc, activeBoardId));
-                  }}
-                >
-                  Add artboard
-                </button>
-                <div className={s.row}>
-                  <hr />
-                </div>
-                <label className={s.checkbox}>
-                  <span>Show grid</span>
-                  <input
-                    type="checkbox"
-                    checked={showGrid}
-                    onChange={(e) =>
-                      store.setUi({ showGrid: e.target.checked })
-                    }
-                  />
-                </label>
-                <label className={s.checkbox}>
-                  <span>Show subgrid</span>
-                  <input
-                    type="checkbox"
-                    checked={showSubgrid}
-                    onChange={(e) =>
-                      store.setUi({ showSubgrid: e.target.checked })
-                    }
-                  />
-                </label>
-                <label className={s.checkbox}>
-                  <span>Snap to grid</span>
-                  <input
-                    type="checkbox"
-                    checked={snapEnabled}
-                    onChange={(e) =>
-                      store.setUi({ snapEnabled: e.target.checked })
-                    }
-                  />
-                </label>
-                <div className={s.row}>
-                  <Select
-                    label="Snap increment"
-                    items={SNAP_INCS}
-                    value={snapIncrement}
-                    onValueChange={(inc: (typeof SNAP_INCS)[number]["value"]) =>
-                      store.setUi({ snapIncrement: inc })
-                    }
-                  />
-                </div>
-              </Popover.Viewport>
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
-      </Popover.Root>
+      <div className={s.column}>
+        <Popover.Root>
+          <Popover.Trigger className={s.button}>Menu</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner sideOffset={2} align="start">
+              <Popover.Popup className={s.popover}>
+                <Popover.Viewport className={s.viewport}>
+                  <button onClick={newDocument}>New document</button>
+                  <button
+                    disabled={editing}
+                    onClick={() => {
+                      const { doc, activeBoardId } = store.getState();
+                      store.dispatch(addArtboard(doc, activeBoardId));
+                    }}
+                  >
+                    Add artboard
+                  </button>
+                  <div className={s.row}>
+                    <hr />
+                  </div>
+                  <label className={s.checkbox}>
+                    <span>Show grid</span>
+                    <input
+                      type="checkbox"
+                      checked={showGrid}
+                      onChange={(e) =>
+                        store.setUi({ showGrid: e.target.checked })
+                      }
+                    />
+                  </label>
+                  <label className={s.checkbox}>
+                    <span>Show subgrid</span>
+                    <input
+                      type="checkbox"
+                      checked={showSubgrid}
+                      onChange={(e) =>
+                        store.setUi({ showSubgrid: e.target.checked })
+                      }
+                    />
+                  </label>
+                  <label className={s.checkbox}>
+                    <span>Snap to grid</span>
+                    <input
+                      type="checkbox"
+                      checked={snapEnabled}
+                      onChange={(e) =>
+                        store.setUi({ snapEnabled: e.target.checked })
+                      }
+                    />
+                  </label>
+                  <div className={s.row}>
+                    <Select
+                      label="Snap increment"
+                      items={SNAP_INCS}
+                      value={snapIncrement}
+                      onValueChange={(
+                        inc: (typeof SNAP_INCS)[number]["value"],
+                      ) => store.setUi({ snapIncrement: inc })}
+                    />
+                  </div>
+                </Popover.Viewport>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      </div>
 
-      <div className={s.group} role="group" aria-label="Drawing tool">
+      <div className={s.column} role="group" aria-label="Drawing tool">
         {DRAW_TOOLS.map(({ tool, label, key, icon: Icon }) => (
           <button
             key={tool}
@@ -189,7 +189,7 @@ export default function Toolbar() {
         {activeTool === "rect" && <RadiusInput store={store} />}
       </div>
 
-      <div className={s.group}>
+      <div className={s.column}>
         <CopySvgButton />
         <span className={s.zoom}>{`${Math.round(zoom * 100)}%`}</span>
       </div>

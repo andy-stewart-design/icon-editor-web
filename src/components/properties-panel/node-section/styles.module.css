@@ -8,15 +8,15 @@
     align-items: baseline;
     gap: 1ch;
     margin-bottom: 0.5rem;
-    font-size: 0.75rem;
+    font-size: 0.6875rem;
     font-weight: 500;
     letter-spacing: 0;
-    color: #6b6b6b;
     user-select: none;
 }
 
 .count {
     font-size: 0.75rem;
+    font-weight: 500;
     color: #999;
 }
 
