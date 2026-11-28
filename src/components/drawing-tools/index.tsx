@@ -36,7 +36,9 @@ export default function DrawingTools() {
       aria-label="Text alignment"
       value={[activeTool]}
       className={s.group}
-      onValueChange={([v]) => store.setUi({ activeTool: v })}
+      onValueChange={([v]) => {
+        if (v) store.setUi({ activeTool: v });
+      }}
     >
       {DRAW_TOOLS.map(({ tool, label, key, icon: Icon }) => (
         <Toggle
