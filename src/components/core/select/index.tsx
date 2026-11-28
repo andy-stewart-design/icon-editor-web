@@ -7,7 +7,7 @@ import IconUndo from "../icons/undo";
 type BaseProps = ComponentProps<typeof BaseSelect.Root>;
 
 interface Props extends BaseProps {
-  items: Readonly<{ label: string; value: string }[]>;
+  items: Readonly<{ label: string | number; value: string | number }[]>;
   label: string;
   overridden?: boolean;
   onReset?: () => void;
