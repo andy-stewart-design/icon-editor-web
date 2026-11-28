@@ -101,6 +101,27 @@ describe('board routing', () => {
     expect(store.getState().doc.boards[0]).toBe(small)
   })
 
+  it('uses only active-board anchors and bounds for snap feedback', () => {
+    const { store } = setup()
+    const nearAnchor = { x: -11.9, y: 15.1 }
+    const nearCenter = { x: 6.1, y: 30.2 }
+    const snapSmall = buildSnapFn(store.getState(), 16, false)
+    expect(snapSmall(nearAnchor).targets).toEqual({ x: { kind: 'grid' }, y: { kind: 'grid' } })
+    expect(snapSmall(nearCenter).targets).toEqual({ x: { kind: 'grid' }, y: { kind: 'grid' } })
+
+    store.activateBoard(large.id)
+    const snapLarge = buildSnapFn(store.getState(), 16, false)
+    const anchor = { kind: 'anchor', p: { x: -12, y: 15 } }
+    expect(snapLarge(nearAnchor)).toEqual({
+      point: anchor.p,
+      targets: { x: anchor, y: anchor },
+    })
+    expect(snapLarge(nearCenter)).toEqual({
+      point: { x: 6, y: 30 },
+      targets: { x: { kind: 'line', source: 'center', axis: 'x', value: 6 }, y: { kind: 'grid' } },
+    })
+  })
+
   it('limits a marquee crossing both boards to the start board', () => {
     const { store, down, event } = setup()
     store.activateBoard(large.id)

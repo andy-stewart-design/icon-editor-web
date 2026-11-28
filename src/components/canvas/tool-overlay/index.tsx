@@ -44,8 +44,8 @@ function HoverPath({ shape, doc, zoom }: { shape: PathShape; doc: StrokeDefaults
   )
 }
 
-// Tool feedback, drawn above the content and never serialized. Like the keyline layer, the SVG covers the canvas
-// and positions come from the viewport. Draft geometry lives in a zoomed group (document units), while snap
+// Tool feedback, drawn above the content and never serialized. The SVG covers the canvas and positions come
+// from the viewport. Draft geometry lives in a zoomed group (document units), while snap
 // markers are placed in screen pixels so they keep a constant size at any zoom.
 export default function ToolOverlay({ primitives }: { primitives: OverlayPrimitive[] }) {
   const doc = useActiveContent()

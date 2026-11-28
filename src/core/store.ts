@@ -23,7 +23,6 @@ export type UiState = {
   canvasSize: Size // measured canvas element size in CSS px; 0 × 0 until the first measurement
   showGrid: boolean
   showSubgrid: boolean
-  showKeylines: boolean
   snapEnabled: boolean
   snapIncrement: SnapIncrement
   mode: EditMode
@@ -68,7 +67,6 @@ export const defaultUi: UiState = {
   canvasSize: { width: 0, height: 0 },
   showGrid: true,
   showSubgrid: false,
-  showKeylines: false,
   snapEnabled: true,
   snapIncrement: 0.5,
   mode: 'shape',

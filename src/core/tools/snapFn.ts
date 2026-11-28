@@ -1,11 +1,10 @@
 import { activeContent } from '../store'
 import { shapeBounds, type Rect } from '../geometry/bounds'
-import { guidesFor } from '../guides'
 import { snapPoint, snapToleranceDoc, type SnapContext } from '../snap'
 import type { EditorState } from '../store'
 import type { SnapFn } from './types'
 
-// The snap function for one pointer event. Anchors and bounds come from the doc, and guides only when keylines are shown.
+// The snap function for one pointer event. Anchors and bounds come from the active board.
 // suspendSnap (held Cmd/Ctrl) turns snapping off for this event, and so does the snapEnabled toggle.
 // `exclude` lists shape ids that are not targets, such as the shapes being moved, which would otherwise snap to themselves.
 // `excludeNodeIds` lists single anchors that are not point targets (the nodes being dragged in the Node tool). Their
@@ -21,7 +20,7 @@ export function buildSnapFn(
   excludeBoundsIds: ReadonlySet<string> = new Set(),
 ): SnapFn {
   const { ui } = state
-  const { size, shapes: owned } = activeContent(state)
+  const { shapes: owned } = activeContent(state)
   const shapes = owned.filter((s) => !exclude.has(s.id))
   const ctx: SnapContext = {
     enabled: ui.snapEnabled && !suspendSnap,
@@ -35,7 +34,6 @@ export function buildSnapFn(
       .filter((s) => !excludeBoundsIds.has(s.id))
       .map((s) => shapeBounds(s))
       .filter((r): r is Rect => r !== null),
-    guides: ui.showKeylines ? guidesFor(size) : [],
   }
   return (pt) => snapPoint(pt, ctx)
 }

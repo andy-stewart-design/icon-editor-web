@@ -7,7 +7,6 @@ import ArtboardLabels from './artboard-labels'
 
 import ContentLayer from './content-layer'
 import GridLayer from './grid-layer'
-import KeylineLayer from './keyline-layer'
 import NodeOverlay from './node-overlay'
 import SelectionOutline from './selection-outline'
 import SelectionOverlay from './selection-overlay'
@@ -84,7 +83,6 @@ export default function Canvas() {
             <GridLayer key={item.id} board={item} />
           ))}
           <GridLayer board={board} active />
-          <KeylineLayer />
           {doc.boards.map((item) => (
             <ContentLayer
               key={item.id}

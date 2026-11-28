@@ -100,7 +100,7 @@ Tasks:
 
 - [x] Store ordered boards with stable IDs, names, square sizes, finite workspace origins, and owned board-local shape lists. Keep shared stroke defaults on the document and the active board out of the saved schema. Convert valid v1 to one stable board at the origin, preserving document/artwork IDs, style, order, and coordinates. Keep the legacy parser's positive finite size compatibility separate from the stricter resize field, including when a migrated record is later saved and read.
 - [x] Switch restore and save with their callers. Do not overwrite a valid v1 record merely by opening it; subsequent committed saves use the new schema. Preserve recovery for malformed and future records, backup-key collision handling, and save ordering. Reconcile active board and selection on load, replacement, undo, and redo; route mutation to the owner, except for intentionally shared defaults.
-- [x] Render all boards and overflow in the same order used for hits, and distinguish the active board. Keep world-to-board projection consistent for tools, overlays, guides, snap, and Fit/0. Route shape picks to the painted shape's owner, new drawing and marquee to the start interior or active board, and pin drawing/attachment to the correct board for the lifetime of the gesture or Pen draft.
+- [x] Render all boards and overflow in the same order used for hits, and distinguish the active board. Keep world-to-board projection consistent for tools, overlays, the grid, snap, and Fit/0. Route shape picks to the painted shape's owner, new drawing and marquee to the start interior or active board, and pin drawing/attachment to the correct board for the lifetime of the gesture or Pen draft.
 - [x] Change Copy and the dev helper to pass only the active board's local SVG input. Replace old root `size` and `shapes` reads in existing consumers and tests in the same cut; do not leave writable aliases or lose non-active data in a single-board projection.
 - [x] Add coverage for v1 exact SVG, valid workspace round-trip, invalid/future data recovery and preserved backups, committed-only saves, valid selection restoration, translated board input, and route/ownership cases. Seed two differently sized nonzero-position boards with overflowing strokes that do not completely hide either board.
 - [x] Satisfy verification and the completion gate, and record concise evidence.
@@ -160,14 +160,14 @@ Expected files:
 Tasks:
 
 - [x] Give the board label its own hit region. Click activates it; drag changes only its workspace origin, including when artwork overflows or the board ends on top of another. Keep label gestures out of shape drawing and commit one undoable move; canceled movement leaves the original layout.
-- [x] Apply the existing **Stay in place** and **Scale shapes** choices to the active board only. Retain integer 8–256 field validation and do not scale stroke widths. Keep guides and artwork aligned through moves and resizing.
+- [x] Apply the existing **Stay in place** and **Scale shapes** choices to the active board only. Retain integer 8–256 field validation and do not scale stroke widths. Keep the grid and artwork aligned through moves and resizing.
 - [x] Test that the moved board exports identical SVG, neither move nor resize reassigns ownership, and invalid size input leaves both boards unchanged.
 - [x] Satisfy verification and the completion gate, and record concise evidence.
 
 Verification:
 
 - Automated: Run `pnpm test src/core/commands/artboards.test.ts src/core/commands/document-style.test.ts src/core/history.test.ts src/core/validation.test.ts` and `pnpm check`. Verify board origin, local coordinates, unchanged other board, export parity, history and field validation.
-- Manual: In the app, copy a board with visible overflow, drag its label over another board, copy again, then undo/redo the move. Repeat a move while zoomed. Resize in both modes with another board visible; try an out-of-range and fractional value. Observe rendered paths, stroke widths, and active-board guides in each case.
+- Manual: In the app, copy a board with visible overflow, drag its label over another board, copy again, then undo/redo the move. Repeat a move while zoomed. Resize in both modes with another board visible; try an out-of-range and fractional value. Observe rendered paths, stroke widths, and active-board grid in each case.
 
 Completion gate: AC2 and AC3 pass, and moving a board cannot be mistaken for moving or transferring a shape. Evidence: [evidence/step-2.2.md](evidence/step-2.2.md).
 
@@ -215,7 +215,7 @@ Phase exit gate: Run `pnpm format`, confirm it has not changed unrelated files, 
 | AC2 | 2.2 | Label move carries overflow and undoes once; before/after SVG and other board are unchanged. | [step 2.2](evidence/step-2.2.md) |
 | AC3 | 2.2 | Both size modes target only one board; stroke widths and invalid-input behavior are preserved. | [step 2.2](evidence/step-2.2.md) |
 | AC4 | 2.1 | Delete, undo, redo and final-board guard work, and New resets the workspace. | [step 2.1](evidence/step-2.1.md) |
-| AC5 | 1.2 | Real board/shape clicks, drawing, marquee, guides, Fit and Copy use the right active board. | [step 1.2](evidence/step-1.2.md) |
+| AC5 | 1.2 | Real board/shape clicks, drawing, marquee, Fit and Copy use the right active board. Linked evidence records the original browser check. | [step 1.2](evidence/step-1.2.md) |
 | AC6 | 3.1 | Blank drop, transfer, continued selection, Escape, and single-step undo/redo agree in core and the app. | [step 3.1](evidence/step-3.1.md) |
 | AC7 | 3.1 | Both overlap orders match the cue; node moves do not transfer. | [step 3.1](evidence/step-3.1.md) |
 | AC8 | 1.2, Phase 3 exit | Each Copy has the selected board's dimensions and all and only its owned paths, including overflow. Recheck after transfer in the app. | [step 1.2](evidence/step-1.2.md), [final](evidence/final.md) |
