@@ -1,25 +1,18 @@
-import { useState, type FC } from "react";
 import { Popover } from "@base-ui/react/popover";
+
 import {
   activeBoard,
   addArtboard,
   workspaceViewport,
-  actualSizeViewport,
   createDefaultDoc,
   fitViewport,
-  type ActiveTool,
-  type EditorStore,
 } from "../../core";
 import { useEditor, useEditorStore } from "../../hooks/use-editor";
+import DrawingTools from "../drawing-tools";
 import Select from "../core/select";
-import IconCursor from "../core/icons/cursor";
-import IconPenTool from "../core/icons/pen-tool";
-import IconLine from "../core/icons/line";
-import IconRectangle from "../core/icons/rectangle";
-import IconCircle from "../core/icons/circle";
 import CopySvgButton from "../copy-svg-button";
+
 import s from "./styles.module.css";
-import type { IconProps } from "../core/icons/_internal";
 
 const SNAP_INCS = [
   { value: 1, label: 1 },
@@ -27,44 +20,31 @@ const SNAP_INCS = [
   { value: 0.25, label: 0.25 },
 ] as const;
 
-const DRAW_TOOLS: readonly {
-  tool: ActiveTool;
-  label: string;
-  key: string;
-  icon: FC<IconProps>;
-}[] = [
-  { tool: "select", label: "Select", key: "V", icon: IconCursor },
-  { tool: "pen", label: "Pen", key: "P", icon: IconPenTool },
-  { tool: "line", label: "Line", key: "L", icon: IconLine },
-  { tool: "rect", label: "Rect", key: "R", icon: IconRectangle },
-  { tool: "ellipse", label: "Ellipse", key: "E", icon: IconCircle },
-];
-
 // The text is kept as typed, so a half-entered value such as "" or "1." is not overwritten. Each valid
 // number goes to the store, clamped to 0 or more. Blur shows the stored value again.
-function RadiusInput({ store }: { store: EditorStore }) {
-  const [text, setText] = useState(() =>
-    String(store.getState().ui.rectRadius),
-  );
-  return (
-    <label className={s.field}>
-      Corner radius
-      <input
-        type="number"
-        className={s.input}
-        min={0}
-        step={0.5}
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          const n = Number.parseFloat(e.target.value);
-          if (Number.isFinite(n)) store.setUi({ rectRadius: Math.max(0, n) });
-        }}
-        onBlur={() => setText(String(store.getState().ui.rectRadius))}
-      />
-    </label>
-  );
-}
+// function RadiusInput({ store }: { store: EditorStore }) {
+//   const [text, setText] = useState(() =>
+//     String(store.getState().ui.rectRadius),
+//   );
+//   return (
+//     <label className={s.field}>
+//       Corner radius
+//       <input
+//         type="number"
+//         className={s.input}
+//         min={0}
+//         step={0.5}
+//         value={text}
+//         onChange={(e) => {
+//           setText(e.target.value);
+//           const n = Number.parseFloat(e.target.value);
+//           if (Number.isFinite(n)) store.setUi({ rectRadius: Math.max(0, n) });
+//         }}
+//         onBlur={() => setText(String(store.getState().ui.rectRadius))}
+//       />
+//     </label>
+//   );
+// }
 
 export default function Toolbar() {
   const store = useEditorStore();
@@ -73,10 +53,8 @@ export default function Toolbar() {
   const snapEnabled = useEditor((e) => e.ui.snapEnabled);
   const snapIncrement = useEditor((e) => e.ui.snapIncrement);
   const zoom = useEditor((e) => e.ui.viewport.zoom);
-  const mode = useEditor((e) => e.ui.mode);
-  const targetCount = useEditor((e) => e.selection.shapeIds.length);
   const editing = useEditor((e) => e.tx !== null);
-  const activeTool = useEditor((e) => e.ui.activeTool);
+  // const activeTool = useEditor((e) => e.ui.activeTool);
 
   const fit = () => {
     const state = store.getState();
@@ -168,25 +146,8 @@ export default function Toolbar() {
       </div>
 
       <div className={s.column} role="group" aria-label="Drawing tool">
-        {DRAW_TOOLS.map(({ tool, label, key, icon: Icon }) => (
-          <button
-            key={tool}
-            type="button"
-            className={s.button}
-            aria-pressed={activeTool === tool}
-            aria-label={label}
-            title={`${label} (${key})`}
-            onClick={() => store.setUi({ activeTool: tool })}
-          >
-            <Icon size={16} />
-          </button>
-        ))}
-        {mode === "node" && activeTool === "pen" && targetCount !== 1 && (
-          <span className={s.modeLabel} role="status">
-            Select one shape to draw
-          </span>
-        )}
-        {activeTool === "rect" && <RadiusInput store={store} />}
+        <DrawingTools />
+        {/*{activeTool === "rect" && <RadiusInput store={store} />}*/}
       </div>
 
       <div className={s.column}>
