@@ -8,11 +8,18 @@ import {
   type HistoryEntry,
   type Selection,
 } from './history'
-import type { IconDoc } from './model'
+import { artboardFor, type Artboard, type IconDoc } from './model'
 import type { EditorState } from './store'
 
-export type Recipe = (draft: IconDoc) => void
-export type Command = { label: string; recipe: Recipe; selectionAfter?: Selection }
+export type Recipe = (board: Artboard, draft: IconDoc) => void
+export type Command = {
+  label: string
+  recipe: Recipe
+  selectionAfter?: Selection
+  activeBoardAfter?: string
+}
+
+export type GestureFinish = { recipe: Recipe; activeBoardAfter: string }
 
 type StateApi = {
   getState: () => EditorState
@@ -25,17 +32,20 @@ type StateApi = {
 export function createCommands(
   api: StateApi,
   notify: (doc: IconDoc) => void,
-  selectionFor: (sel: Selection, doc: IconDoc) => Selection,
+  selectionFor: (sel: Selection, doc: IconDoc, boardId: string) => Selection,
 ) {
   // Records one entry and notifies, unless the recipe left the doc reference unchanged.
-  const record = (entry: HistoryEntry): void => {
+  const record = (entry: HistoryEntry, endGesture = false): void => {
+    const patch = endGesture ? { tx: null } : {}
     const { history } = api.getState()
     if (entry.before === entry.after) {
-      api.setState({ selection: entry.selectionAfter })
+      api.setState({ ...patch, selection: entry.selectionAfter })
       return
     }
     api.setState({
+      ...patch,
       doc: entry.after,
+      activeBoardId: entry.boardAfterId,
       selection: entry.selectionAfter,
       history: recordEntry(history, entry),
     })
@@ -43,12 +53,25 @@ export function createCommands(
   }
 
   const dispatch = (command: Command): void => {
-    const { doc, selection, tx } = api.getState()
+    const { doc, selection, tx, activeBoardId } = api.getState()
     if (tx) throw new Error(`dispatch("${command.label}") during open transaction "${tx.label}"`)
-    const after = produce(doc, command.recipe)
+    const after = produce(doc, (draft) => command.recipe(artboardFor(draft, activeBoardId), draft))
     const selectionBefore = selection
-    const selectionAfter = selectionFor(command.selectionAfter ?? selection, after)
-    record({ label: command.label, before: doc, after, selectionBefore, selectionAfter })
+    const boardAfterId = artboardFor(after, command.activeBoardAfter ?? activeBoardId).id
+    const selectionAfter = selectionFor(
+      command.selectionAfter ?? (boardAfterId === activeBoardId ? selection : emptySelection),
+      after,
+      boardAfterId,
+    )
+    record({
+      boardBeforeId: activeBoardId,
+      boardAfterId,
+      label: command.label,
+      before: doc,
+      after,
+      selectionBefore,
+      selectionAfter,
+    })
   }
 
   const cancel = (): void => {
@@ -58,33 +81,49 @@ export function createCommands(
   }
 
   const begin = (label: string): void => {
-    const { doc, selection, tx } = api.getState()
+    const { doc, selection, tx, activeBoardId } = api.getState()
     if (tx) throw new Error(`begin("${label}") while transaction "${tx.label}" is open`)
-    api.setState({ tx: { label, base: doc, selectionBefore: selection } })
+    api.setState({ tx: { boardId: activeBoardId, label, base: doc, selectionBefore: selection } })
   }
 
   const update = (recipe: Recipe): void => {
     const { tx } = api.getState()
     if (!tx) throw new Error('update() without an open transaction')
-    api.setState({ doc: produce(tx.base, recipe) })
+    api.setState({
+      doc: produce(tx.base, (draft) => recipe(artboardFor(draft, tx.boardId), draft)),
+    })
   }
 
-  const commit = (selectionAfter?: Selection): void => {
+  const commit = (selectionAfter?: Selection, finish?: GestureFinish): void => {
     const { doc, selection, tx } = api.getState()
     if (!tx) return
-    api.setState({ tx: null })
-    record({
-      label: tx.label,
-      before: tx.base,
-      after: doc,
-      selectionBefore: tx.selectionBefore,
-      selectionAfter: selectionFor(selectionAfter ?? selection, doc),
-    })
+    const after = finish
+      ? produce(doc, (draft) => finish.recipe(artboardFor(draft, tx.boardId), draft))
+      : doc
+    const boardAfterId = artboardFor(after, finish?.activeBoardAfter ?? tx.boardId).id
+    record(
+      {
+        boardBeforeId: tx.boardId,
+        boardAfterId,
+        label: tx.label,
+        before: tx.base,
+        after,
+        selectionBefore: tx.selectionBefore,
+        selectionAfter: selectionFor(selectionAfter ?? selection, after, boardAfterId),
+      },
+      true,
+    )
   }
 
   // Swaps the whole document (New document). Drops any open transaction, history and selection.
   const replaceDocument = (doc: IconDoc): void => {
-    api.setState({ doc, tx: null, history: emptyHistory, selection: emptySelection })
+    api.setState({
+      doc,
+      activeBoardId: doc.boards[0].id,
+      tx: null,
+      history: emptyHistory,
+      selection: emptySelection,
+    })
     notify(doc)
   }
 
@@ -95,7 +134,8 @@ export function createCommands(
     const { entry } = step
     api.setState({
       doc: entry.before,
-      selection: selectionFor(entry.selectionBefore, entry.before),
+      activeBoardId: entry.boardBeforeId,
+      selection: selectionFor(entry.selectionBefore, entry.before, entry.boardBeforeId),
       history: step.history,
     })
     notify(entry.before)
@@ -109,7 +149,8 @@ export function createCommands(
     const { entry } = step
     api.setState({
       doc: entry.after,
-      selection: selectionFor(entry.selectionAfter, entry.after),
+      activeBoardId: entry.boardAfterId,
+      selection: selectionFor(entry.selectionAfter, entry.after, entry.boardAfterId),
       history: step.history,
     })
     notify(entry.after)

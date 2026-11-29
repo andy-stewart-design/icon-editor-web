@@ -1,5 +1,11 @@
+import { activeBoard, createEditorStore } from './store'
+import { createSelectTool } from './tools/selectTool'
+import type { ToolEvent } from './tools/types'
+
+import { serializeSvg } from './serialize'
+import { artboardWorkspace, contentOfFirstBoard } from './test-fixtures/artboard-workspace'
 import { describe, expect, it } from 'vitest'
-import { createDefaultDoc, type IconDoc } from './model'
+import { createDefaultDoc, type Artboard, type IconDoc } from './model'
 import {
   CURRENT_KEY,
   createAutosave,
@@ -9,6 +15,7 @@ import {
   type KeyValueStore,
   type SaveStatus,
 } from './persistence'
+import { legacyIconDoc, legacyIconSvg } from './test-fixtures/legacy-icon-doc'
 
 class MemoryKV implements KeyValueStore {
   data = new Map<string, unknown>()
@@ -46,23 +53,49 @@ const docWith = (id: string): IconDoc => ({ ...createDefaultDoc(), id })
 const now = () => 1000
 
 describe('loadDocument', () => {
+  it('restores the exact legacy record selected by current without rewriting storage', async () => {
+    const kv = new MemoryKV()
+    kv.data.set('doc:other', docWith('other'))
+    kv.data.set('doc:legacy-icon', JSON.parse(JSON.stringify(legacyIconDoc)))
+    kv.data.set('current', legacyIconDoc.id)
+
+    const { doc, notice, restored } = await loadDocument(kv, now)
+    expect(notice).toBeNull()
+    expect(restored).toBe(true)
+    expect(doc.boards).toEqual([
+      {
+        id: 'legacy-icon:board',
+        name: 'Artboard 1',
+        origin: { x: 0, y: 0 },
+        size: legacyIconDoc.size,
+        shapes: legacyIconDoc.shapes,
+      },
+    ])
+    expect(serializeSvg(contentOfFirstBoard(doc))).toBe(legacyIconSvg)
+    expect(kv.writes).toEqual([])
+  })
+
   it('restores a saved document', async () => {
     const kv = new MemoryKV()
-    const doc = docWith('doc1')
+    const doc = artboardWorkspace
     await saveDocument(kv, doc)
     const result = await loadDocument(kv, now)
-    expect(result).toEqual({ doc, notice: null })
+    expect(result).toEqual({ doc, notice: null, restored: true })
   })
 
   it('opens a default document when nothing is stored', async () => {
     const result = await loadDocument(new MemoryKV(), now)
     expect(result.notice).toBeNull()
-    expect(result.doc).toEqual({ ...createDefaultDoc(), id: expect.any(String) })
+    expect(result.doc).toEqual({
+      ...createDefaultDoc(),
+      id: expect.any(String),
+      boards: [{ ...createDefaultDoc().boards[0], id: expect.any(String) }],
+    })
   })
 
   it.each([
     ['unreadable record', { foo: 1 }],
-    ['newer version', { ...docWith('doc1'), version: 2 }],
+    ['newer version', { ...docWith('doc1'), version: 3 }],
   ])('AC42: backs up an %s untouched, opens a new doc, and notifies', async (_label, bad) => {
     const kv = new MemoryKV()
     kv.data.set(CURRENT_KEY, 'doc1')
@@ -72,6 +105,36 @@ describe('loadDocument', () => {
     expect(result.doc.id).not.toBe('doc1')
     expect(kv.data.get(docKey('doc1'))).toBe(bad)
     expect(kv.data.get('backup:doc1:1000')).toBe(bad)
+  })
+
+  it.each([0.125, 27.5, 300, Number.MAX_VALUE])(
+    'preserves legacy size %s after v2 save',
+    async (size) => {
+      const kv = new MemoryKV()
+      const legacy = { ...legacyIconDoc, size }
+      kv.data.set(CURRENT_KEY, legacy.id)
+      kv.data.set(docKey(legacy.id), legacy)
+      const { doc } = await loadDocument(kv, now)
+      expect(doc.boards[0].size).toBe(size)
+      expect(serializeSvg(contentOfFirstBoard(doc))).toBe(serializeSvg(legacy))
+      expect(kv.writes).toEqual([])
+      await saveDocument(kv, doc)
+      expect(kv.writes).toEqual([docKey(legacy.id), CURRENT_KEY])
+      expect(await loadDocument(kv, now)).toEqual({ doc, notice: null, restored: true })
+    },
+  )
+
+  it('keeps earlier backups on a key collision', async () => {
+    const kv = new MemoryKV()
+    const raw = { ...artboardWorkspace, boards: [] }
+    kv.data.set(CURRENT_KEY, raw.id)
+    kv.data.set(docKey(raw.id), raw)
+    const key = `backup:${raw.id}:1000`
+    kv.data.set(key, 'previous')
+    expect((await loadDocument(kv, now)).notice).toBe('recovered')
+    expect(kv.data.get(key)).toBe('previous')
+    expect(kv.data.get(`${key}:1`)).toBe(raw)
+    expect(kv.data.get(docKey(raw.id))).toBe(raw)
   })
 
   it('backs up a non-string current pointer under the unknown id', async () => {
@@ -112,10 +175,11 @@ describe('createAutosave', () => {
     expect(statuses).toEqual(['failing'])
 
     kv.failSet = false
-    autosave.request(docWith('b'))
+    const next = docWith('b')
+    autosave.request(next)
     timer.run()
     await autosave.flush()
-    expect(kv.data.get(docKey('b'))).toEqual(docWith('b'))
+    expect(kv.data.get(docKey('b'))).toEqual(next)
     expect(kv.data.get(CURRENT_KEY)).toBe('b')
     expect(statuses).toEqual(['failing', 'ok'])
   })
@@ -147,4 +211,75 @@ describe('createAutosave', () => {
     await autosave.flush()
     expect(kv.data.get(CURRENT_KEY)).toBe('a')
   })
+})
+
+it('autosaves only the committed workspace, not canceled or in-flight previews', async () => {
+  const kv = new MemoryKV()
+  await saveDocument(kv, artboardWorkspace)
+  const timer = manualTimer()
+  const autosave = createAutosave({ kv, schedule: timer.schedule, onStatus: () => {} })
+  const store = createEditorStore((await loadDocument(kv, now)).doc)
+  store.subscribeCommitted(autosave.request)
+  const [small, large] = artboardWorkspace.boards
+  store.activateBoard(large.id)
+  const move = (board: Artboard) => {
+    board.shapes[0].subpaths[0].nodes[0].p.x -= 10
+  }
+  store.begin('Move')
+  store.update(move)
+  await autosave.flush()
+  expect(kv.data.get(docKey(artboardWorkspace.id))).toEqual(artboardWorkspace)
+  store.cancel()
+  await autosave.flush()
+  expect(kv.writes).toHaveLength(2)
+  store.begin('Move')
+  store.update(move)
+  store.commit()
+  await autosave.flush()
+  const { doc } = await loadDocument(kv, now)
+  expect(doc.boards[0]).toEqual(small)
+  expect(doc.boards[1].shapes[0].subpaths[0].nodes[0].p.x).toBe(-22)
+  expect(doc).not.toHaveProperty('activeBoardId')
+})
+
+it('saves transferred ownership, but not a later interrupted Shape Select drag', async () => {
+  const kv = new MemoryKV()
+  const timer = manualTimer()
+  const autosave = createAutosave({ kv, schedule: timer.schedule, onStatus: () => {} })
+  const store = createEditorStore(artboardWorkspace)
+  store.subscribeCommitted(autosave.request)
+  const tool = createSelectTool(store)
+  const event = (x: number, y: number): ToolEvent => {
+    const { origin } = activeBoard(store.getState())
+    return {
+      workspacePt: { x, y },
+      pt: { x: x - origin.x, y: y - origin.y },
+      zoom: 16,
+      shift: false,
+      alt: false,
+      space: false,
+      suspendSnap: true,
+      snap: (point) => ({ point, targets: { x: null, y: null } }),
+    }
+  }
+  const [source, target] = artboardWorkspace.boards
+  const shape = source.shapes[0]
+  tool.pointerDown(event(0, 16.25))
+  tool.pointerMove(event(17, 16.25))
+  await autosave.flush()
+  expect(kv.writes).toEqual([])
+  tool.pointerUp(event(18, 16.25)) // release uses the current pointer, not the last move
+  const committed = store.getState().doc
+  expect(committed.boards[0].shapes).toEqual(source.shapes.slice(1))
+  expect(committed.boards[1].shapes.map(({ id }) => id)).toEqual([target.shapes[0].id, shape.id])
+  expect(committed.boards[1].shapes[1].subpaths[0].nodes[0].p.x).toBe(3 - 12.25 + 18 - 16.25)
+
+  tool.pointerDown(event(18, 16.25))
+  tool.pointerMove(event(1, 16.25))
+  expect(store.getState().doc).not.toBe(committed)
+  await autosave.flush()
+  expect(kv.writes).toEqual([docKey(committed.id), CURRENT_KEY])
+  const restored = await loadDocument(kv, now)
+  expect(restored.restored).toBe(true)
+  expect(restored.doc).toEqual(committed)
 })

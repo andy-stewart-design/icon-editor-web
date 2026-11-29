@@ -42,4 +42,4 @@ Install dependencies with `pnpm install`.
 ## Development
 
 In dev builds, `window.iconEditor` exposes `doc()`, `svg()`, `loadFixture()` and `store` for the browser console. It is not installed in production builds.
-Shortcuts: `0` fits the artboard, `1` shows 100%, `G` toggles the grid, Space or middle-drag pans, and Ctrl/Cmd+wheel or pinch zooms.
+Zoom shortcuts: `0` fits the active artboard, `1` shows 100%, `-` zooms out, and `=` or `+` zooms in. These keys work on their own or with Command or Ctrl. Pinch or Ctrl/Cmd+wheel zooms around the pointer on the canvas, or around the canvas center over editor panels and dropdowns. Plain wheel scroll pans only over the canvas; Space-drag and middle-drag also pan. `G` toggles the grid.

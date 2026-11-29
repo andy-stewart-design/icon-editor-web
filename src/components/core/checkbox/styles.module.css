@@ -1,0 +1,10 @@
+.checkbox {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    block-size: 1.75rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    user-select: none;
+    accent-color: #000;
+}

@@ -1,41 +1,24 @@
 import { useEffect, type RefObject } from 'react'
-import { zoomAt, type Pt, type Viewport } from '../core'
+import { installViewportZoom, wheelPx } from './viewport-zoom'
 import { isEditable } from './editable'
 import { useEditorStore } from './use-editor'
 
-// Safari reports pinch as non-standard gesture events that carry a cumulative scale.
-type GestureEvent = Event & { scale: number }
-
-const LINE_PX = 16 // wheel deltas in lines are scaled to CSS px
-const ZOOM_RATE = 0.01 // per px of ctrl/meta+wheel delta; the trackpad pinch delta is small
-
-// Deltas are in CSS px. deltaMode 1 is lines and 2 is pages; a page is taken as the canvas height.
-function wheelPx(e: WheelEvent, pageHeight: number): Pt {
-  const unit = e.deltaMode === 1 ? LINE_PX : e.deltaMode === 2 ? pageHeight : 1
-  return { x: e.deltaX * unit, y: e.deltaY * unit }
-}
-
-// Viewport input for the canvas element: wheel and pinch zoom and pan, and middle or Space drag.
-// Changes go through setUi, so they never create history entries.
-export function useViewportInput(ref: RefObject<HTMLDivElement | null>): void {
+export function useViewportInput(
+  ref: RefObject<HTMLDivElement | null>,
+  shellRef: RefObject<HTMLElement | null>,
+): void {
   const store = useEditorStore()
 
   useEffect(() => {
     const el = ref.current
-    if (!el) return
+    const shell = shellRef.current
+    if (!el || !shell) return
     const controller = new AbortController()
     const { signal } = controller
+    installViewportZoom(el, shell, store, signal)
 
     let spaceHeld = false
     let drag: { id: number; x: number; y: number } | null = null
-    let gestureStart: Viewport | null = null
-    let last: Pt | null = null // last pointer position in canvas coordinates
-
-    const local = (e: MouseEvent): Pt => {
-      const r = el.getBoundingClientRect()
-      last = { x: e.clientX - r.left, y: e.clientY - r.top }
-      return last
-    }
 
     const panBy = (dx: number, dy: number) => {
       const vp = store.getState().ui.viewport
@@ -45,60 +28,28 @@ export function useViewportInput(ref: RefObject<HTMLDivElement | null>): void {
     // A draw in progress (data-drawing, set by use-tool-input) keeps the crosshair. Space then moves the shape.
     const syncCursor = () => {
       if (drag) el.dataset.pan = 'drag'
-      else if (spaceHeld && !el.dataset.drawing) el.dataset.pan = 'space'
+      else if (spaceHeld && !el.dataset.drawing && !el.dataset.boardDrag) el.dataset.pan = 'space'
       else delete el.dataset.pan
     }
 
     el.addEventListener(
       'wheel',
       (e) => {
+        if (e.ctrlKey || e.metaKey) return // handled by editor-wide zoom routing
         e.preventDefault()
-        const pt = local(e)
+        if (el.dataset.boardDrag) return
         const { ui } = store.getState()
         const d = wheelPx(e, ui.canvasSize.height)
-        if (e.ctrlKey || e.metaKey) {
-          const vp = store.getState().ui.viewport
-          store.setUi({ viewport: zoomAt(vp, vp.zoom * Math.exp(-d.y * ZOOM_RATE), pt) })
-        } else {
-          panBy(-d.x, -d.y)
-        }
+        panBy(-d.x, -d.y)
       },
       { passive: false, signal },
-    )
-
-    // Safari pinch: zoom from the viewport captured at gesturestart, around the last pointer position.
-    el.addEventListener(
-      'gesturestart',
-      (e) => {
-        e.preventDefault()
-        gestureStart = store.getState().ui.viewport
-      },
-      { signal },
-    )
-    el.addEventListener(
-      'gesturechange',
-      (e) => {
-        e.preventDefault()
-        if (!gestureStart) return
-        const pt = last ?? { x: el.clientWidth / 2, y: el.clientHeight / 2 }
-        store.setUi({
-          viewport: zoomAt(gestureStart, gestureStart.zoom * (e as GestureEvent).scale, pt),
-        })
-      },
-      { signal },
-    )
-    el.addEventListener(
-      'gestureend',
-      () => {
-        gestureStart = null
-      },
-      { signal },
     )
 
     el.addEventListener(
       'pointerdown',
       (e) => {
         // Space + press during a draw moves the shape instead of panning, so it never starts a pan.
+        if (el.dataset.boardDrag) return
         const spacePan = e.button === 0 && spaceHeld && !el.dataset.drawing
         if (!(e.button === 1 || spacePan)) return
         e.preventDefault() // stops middle-click autoscroll
@@ -111,7 +62,6 @@ export function useViewportInput(ref: RefObject<HTMLDivElement | null>): void {
     el.addEventListener(
       'pointermove',
       (e) => {
-        local(e)
         // Keeps the cursor current after a draw ends: the tool clears data-drawing on pointerup, which comes later.
         syncCursor()
         if (!drag || e.pointerId !== drag.id) return
@@ -170,5 +120,5 @@ export function useViewportInput(ref: RefObject<HTMLDivElement | null>): void {
       controller.abort()
       delete el.dataset.pan
     }
-  }, [ref, store])
+  }, [ref, shellRef, store])
 }

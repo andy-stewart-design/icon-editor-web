@@ -17,6 +17,7 @@ function Shortcuts() {
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
+  const shellRef = useRef<HTMLElement>(null)
   const booting = useRef<Promise<Session> | null>(null)
 
   useEffect(() => {
@@ -42,10 +43,10 @@ export default function App() {
   return (
     <EditorContext value={session.store}>
       <Shortcuts />
-      <main className={s.appShell}>
+      <main ref={shellRef} className={s.appShell}>
         <Toolbar />
         <div className={s.workspace}>
-          <Canvas />
+          <Canvas shellRef={shellRef} />
           <PropertiesPanel />
         </div>
         <Notices />

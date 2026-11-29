@@ -1,5 +1,4 @@
 import type { Rect } from './geometry/bounds'
-import type { Guide, SnapLine } from './guides'
 import type { Pt } from './model'
 
 // Snap tolerance is a fixed number of screen pixels, so it converts to document units per zoom.
@@ -13,15 +12,16 @@ export type SnapContext = {
   anchors: readonly { id: string; p: Pt }[] // existing anchors, including the ones being dragged
   excludeAnchorIds: ReadonlySet<string> // anchors to skip (e.g. the nodes being dragged)
   bounds: readonly Rect[] // shape bounds; contribute their edges and centers
-  guides: readonly Guide[] // visible guides only; the caller filters by keylinesVisible
 }
+
+export type SnapLine = { axis: 'x' | 'y'; value: number; source: 'edge' | 'center' }
 
 // What a snap hit, per axis. 'anchor' is a point target; 'line' is one axis of a straight target.
 // 'grid' means no non-grid target was in tolerance on that axis.
 export type SnapTarget =
   | { kind: 'grid' }
   | { kind: 'anchor'; p: Pt }
-  | { kind: 'line'; source: SnapLine['source']; axis: 'x' | 'y'; value: number }
+  | ({ kind: 'line' } & SnapLine)
 
 // targets is null on both axes when snapping is disabled (the point is returned unchanged).
 export type SnapResult = { point: Pt; targets: { x: SnapTarget | null; y: SnapTarget | null } }
@@ -51,7 +51,7 @@ type AxisHit = { dist: number; value: number; target: SnapTarget }
 // - An anchor is a point. It qualifies when its 2D distance to the pointer is within tolerance,
 //   then contributes its x to the x axis and its y to the y axis.
 // - A line qualifies when its distance on its own axis is within tolerance, and contributes only to that axis.
-// Ties keep the earlier candidate: anchors, then bounds, then guides.
+// Ties keep the earlier candidate: anchors, then bounds.
 export function snapPoint(pt: Pt, ctx: SnapContext): SnapResult {
   if (!ctx.enabled) return { point: pt, targets: { x: null, y: null } }
 
@@ -69,8 +69,7 @@ export function snapPoint(pt: Pt, ctx: SnapContext): SnapResult {
     offer('y', Math.abs(a.p.y - pt.y), a.p.y, target)
   }
 
-  const lines = [...boundsLines(ctx.bounds), ...ctx.guides.flatMap((g) => g.snapLines)]
-  for (const line of lines) {
+  for (const line of boundsLines(ctx.bounds)) {
     const d = Math.abs(pt[line.axis] - line.value)
     if (d > ctx.tolerance) continue
     offer(line.axis, d, line.value, {
