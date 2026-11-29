@@ -57,7 +57,7 @@ export default function Select<Value extends string | number>({
         </BaseSelect.Trigger>
       </div>
       <BaseSelect.Portal>
-        <BaseSelect.Positioner>
+        <BaseSelect.Positioner data-editor-portal>
           <BaseSelect.Popup className={s.popover}>
             <BaseSelect.List>
               {props.items.map((item) => (

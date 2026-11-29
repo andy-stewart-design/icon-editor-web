@@ -30,7 +30,7 @@ import { useEditorStore } from "./use-editor";
 // Space (hold to pan, and move while drawing) is not in this table; it lives in use-viewport-input and use-tool-input.
 //
 // Matching: `keys` are lowercase KeyboardEvent.key values. `cmd` means Cmd (Meta) on macOS or Ctrl elsewhere.
-// Alt never matches. `shift` is 'none' (default), 'required', or 'any'. `when` gates a binding by context. When it
+// Zoom bindings also accept `cmd: "optional"`. Alt never matches. `shift` is 'none' (default), 'required', or 'any'. `when` gates a binding by context. When it
 // is false the key falls through to the next binding and is not prevented, so the browser keeps its default.
 // `repeat` lets auto-repeat run the action; without it a repeat is still prevented but does nothing.
 
@@ -38,7 +38,7 @@ type Shift = "none" | "required" | "any";
 type Context = EditorState;
 type Binding = {
   keys: readonly string[];
-  cmd?: boolean;
+  cmd?: true | "optional";
   shift?: Shift;
   when?: (s: Context, e: KeyboardEvent) => boolean;
   repeat?: boolean;
@@ -103,6 +103,16 @@ const flip = (axis: "h" | "v"): Binding => ({
   run: (store) =>
     store.dispatch(flipSelection(store.getState().selection, axis)),
 });
+
+// Let focus-managed widgets handle typeahead and their own keyboard commands.
+const zoomKeyAvailable = (_state: Context, e: KeyboardEvent) =>
+  !(
+    e.target instanceof HTMLElement &&
+    e.target.closest(
+      '[data-editor-portal], [role="combobox"], [role="listbox"], [role="menu"], [role="menubar"], [role="tree"], [role="grid"], [role="tablist"], [role="radiogroup"]',
+    )
+  );
+const zoomKey = { cmd: "optional", when: zoomKeyAvailable } as const;
 
 const ZOOM_STEP = 1.25;
 
@@ -224,9 +234,9 @@ const BINDINGS: readonly Binding[] = [
   nudge("down"),
 
   // '+' can be shifted (main keyboard) or unshifted (e.g. keypad).
-  { keys: ["+"], shift: "any", run: zoomIn },
-  { keys: ["="], run: zoomIn },
-  { keys: ["-"], run: zoomCanvas(1 / ZOOM_STEP) },
+  { keys: ["+"], ...zoomKey, shift: "any", run: zoomIn },
+  { keys: ["="], ...zoomKey, run: zoomIn },
+  { keys: ["-"], ...zoomKey, run: zoomCanvas(1 / ZOOM_STEP) },
 
   // View. Toggling these on hold would flicker, so they ignore repeat.
   {
@@ -243,6 +253,7 @@ const BINDINGS: readonly Binding[] = [
   },
   {
     keys: ["0"],
+    ...zoomKey,
     repeat: false,
     run: (store) => {
       const state = store.getState();
@@ -258,6 +269,7 @@ const BINDINGS: readonly Binding[] = [
   },
   {
     keys: ["1"],
+    ...zoomKey,
     repeat: false,
     run: (store) => {
       const state = store.getState();
@@ -283,7 +295,7 @@ export function dispatchKey(
   if (!e.repeat) segmentDeletes.delete(key);
 
   // Keys typed into a field belong to the field.
-  if (isEditable(e.target) || e.altKey) return;
+  if (e.defaultPrevented || isEditable(e.target) || e.altKey) return;
   const cmd = e.metaKey || e.ctrlKey;
   if (e.repeat && segmentDeletes.has(key)) {
     e.preventDefault();
@@ -292,7 +304,8 @@ export function dispatchKey(
   const state = store.getState();
 
   for (const b of BINDINGS) {
-    if (!b.keys.includes(key) || (b.cmd ?? false) !== cmd) continue;
+    if (!b.keys.includes(key)) continue;
+    if (b.cmd !== "optional" && (b.cmd ?? false) !== cmd) continue;
     const shift = b.shift ?? "none";
     if (shift === "none" && e.shiftKey) continue;
     if (shift === "required" && !e.shiftKey) continue;

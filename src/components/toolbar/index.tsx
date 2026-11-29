@@ -86,7 +86,7 @@ export default function Toolbar() {
             <IconMenu size={16} />
           </Popover.Trigger>
           <Popover.Portal>
-            <Popover.Positioner sideOffset={2} align="start">
+            <Popover.Positioner data-editor-portal sideOffset={2} align="start">
               <Popover.Popup className={s.popover}>
                 <Popover.Viewport className={s.viewport}>
                   <button className={s.action} onClick={newDocument}>

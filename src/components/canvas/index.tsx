@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react'
+import { useLayoutEffect, useMemo, useRef, type CSSProperties, type RefObject } from 'react'
 import { activeBoard, boardContent, initialWorkspaceViewport } from '../../core'
 import { useEditor, useEditorStore } from '../../hooks/use-editor'
 import { useToolInput } from '../../hooks/use-tool-input'
@@ -13,10 +13,10 @@ import SelectionOverlay from './selection-overlay'
 import ToolOverlay from './tool-overlay'
 import s from './styles.module.css'
 
-export default function Canvas() {
+export default function Canvas({ shellRef }: { shellRef: RefObject<HTMLElement | null> }) {
   const store = useEditorStore()
   const ref = useRef<HTMLDivElement>(null)
-  useViewportInput(ref)
+  useViewportInput(ref, shellRef)
   // Tool handlers coexist with the viewport handlers: viewport pan takes the pointer when it starts first.
   const tools = useToolInput()
   const doc = useEditor((st) => st.doc)
