@@ -134,8 +134,8 @@ export default function Toolbar() {
       </div>
 
       <div className={s.column}>
-        <CopySvgButton />
         <span className={s.zoom}>{`${Math.round(zoom * 100)}%`}</span>
+        <CopySvgButton />
       </div>
     </div>
   )

@@ -47,7 +47,7 @@ export default function Select<Value extends string | number>({
               aria-label={`Reset ${label}`}
               onClick={onReset}
             >
-              <IconUndo size={12} strokeWidth={1.1} />
+              <IconUndo size={12} strokeWidth={1.5} />
             </button>
           )}
         </div>

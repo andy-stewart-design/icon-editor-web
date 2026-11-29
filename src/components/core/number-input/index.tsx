@@ -84,7 +84,7 @@ export default function NumberInput({
         {label}
         {overridden && onReset && (
           <button className={s.reset} onClick={onReset}>
-            <IconUndo size={12} strokeWidth={1.1} />
+            <IconUndo size={12} strokeWidth={1.5} />
           </button>
         )}
       </label>
