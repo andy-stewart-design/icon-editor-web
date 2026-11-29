@@ -24,28 +24,20 @@
     }
 }
 
-.button {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
+.action {
+    background: none;
+    border: none;
+    padding: 0.25rem 0;
     font: inherit;
     font-size: 0.8125rem;
     font-weight: 500;
-    padding: 0.2rem 0.6rem;
-    border: 1px solid #c4c4c4;
-    border-radius: 4px;
-    background: #fff;
-    color: inherit;
+    text-align: left;
+}
 
-    &:hover {
-        background: #f0f0f0;
-    }
-
-    &[aria-pressed="true"] {
-        background: #000;
-        border-color: #000;
-        color: #fff;
-    }
+.hr {
+    border: none;
+    border-block-start: 1px solid #c4c4c4;
+    margin-block: 0.25rem;
 }
 
 .zoom {
@@ -77,50 +69,28 @@
 
 /*---*/
 
-.row {
-    padding: 0.25rem 0.5rem;
+.trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    block-size: 2rem;
+    inline-size: 2rem;
+    background: none;
+    border: none;
 }
 
-:where(.popover) {
+.popover {
     min-inline-size: 15rem;
-    padding: 0.25rem;
+    padding: 0.5rem;
     background: #fff;
     border: 1px solid #c4c4c4;
     border-radius: 0.1875rem;
     font-size: 0.8125rem;
-
-    :where(button) {
-        background: none;
-        border: none;
-        padding: 0.25rem 0.5rem;
-        font: inherit;
-        font-size: 0.8125rem;
-        font-weight: 500;
-        text-align: left;
-    }
-
-    hr {
-        border: none;
-        border-block-start: 1px solid #c4c4c4;
-    }
 }
 
 .viewport {
     & > div {
         display: grid;
+        gap: 0.25rem;
     }
-}
-
-/*---*/
-
-.checkbox {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    block-size: 1.75rem;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    user-select: none;
-    accent-color: #000;
-    padding: 0.25rem 0.5rem;
 }

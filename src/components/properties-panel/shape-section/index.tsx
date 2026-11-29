@@ -23,7 +23,7 @@ import {
   useEditorStore,
   useActiveContent,
 } from "../../../hooks/use-editor";
-import NumberField from "../../core/number-field";
+import NumberInput from "../../core/number-input";
 import s from "./styles.module.css";
 import Select from "../../core/select";
 
@@ -84,7 +84,7 @@ export default function ShapeSection() {
       </h2>
       <div className={s.rows}>
         <div className={s.pair}>
-          <NumberField
+          <NumberInput
             id="shape-x"
             label="X"
             value={rect?.x}
@@ -92,7 +92,7 @@ export default function ShapeSection() {
             disabled={!rect}
             onCommit={(n) => setBounds({ x: n })}
           />
-          <NumberField
+          <NumberInput
             id="shape-y"
             label="Y"
             value={rect?.y}
@@ -100,7 +100,7 @@ export default function ShapeSection() {
             disabled={!rect}
             onCommit={(n) => setBounds({ y: n })}
           />
-          <NumberField
+          <NumberInput
             id="shape-w"
             label="W"
             value={rect?.w}
@@ -108,7 +108,7 @@ export default function ShapeSection() {
             disabled={!rect}
             onCommit={(n) => setBounds({ w: n })}
           />
-          <NumberField
+          <NumberInput
             id="shape-h"
             label="H"
             value={rect?.h}
@@ -118,7 +118,7 @@ export default function ShapeSection() {
           />
         </div>
 
-        <NumberField
+        <NumberInput
           id="doc-stroke-width"
           step={0.5}
           label="Stroke width"

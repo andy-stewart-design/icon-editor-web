@@ -22,12 +22,6 @@
     opacity: 0.5;
 }
 
-.control {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-}
-
 .input {
     font: inherit;
     inline-size: 4rem;
@@ -50,9 +44,4 @@
 .input:disabled {
     background: #f0f0f0;
     color: #8a8a8a;
-}
-
-.suffix {
-    color: #6b6b6b;
-    font-size: 0.8125rem;
 }

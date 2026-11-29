@@ -8,11 +8,13 @@ import {
   fitViewport,
 } from "../../core";
 import { useEditor, useEditorStore } from "../../hooks/use-editor";
-import DrawingTools from "../drawing-tools";
 import Select from "../core/select";
+import Checkbox from "../core/checkbox";
+import DrawingTools from "../drawing-tools";
 import CopySvgButton from "../copy-svg-button";
 
 import s from "./styles.module.css";
+import IconMenu from "../core/icons/menu";
 
 const SNAP_INCS = [
   { value: 1, label: 1 },
@@ -80,13 +82,18 @@ export default function Toolbar() {
     <div className={s.toolbar}>
       <div className={s.column}>
         <Popover.Root>
-          <Popover.Trigger className={s.button}>Menu</Popover.Trigger>
+          <Popover.Trigger className={s.trigger} aria-label="Open menu">
+            <IconMenu size={16} />
+          </Popover.Trigger>
           <Popover.Portal>
             <Popover.Positioner sideOffset={2} align="start">
               <Popover.Popup className={s.popover}>
                 <Popover.Viewport className={s.viewport}>
-                  <button onClick={newDocument}>New document</button>
+                  <button className={s.action} onClick={newDocument}>
+                    New document
+                  </button>
                   <button
+                    className={s.action}
                     disabled={editing}
                     onClick={() => {
                       const { doc, activeBoardId } = store.getState();
@@ -95,49 +102,36 @@ export default function Toolbar() {
                   >
                     Add artboard
                   </button>
-                  <div className={s.row}>
-                    <hr />
-                  </div>
-                  <label className={s.checkbox}>
-                    <span>Show grid</span>
-                    <input
-                      type="checkbox"
-                      checked={showGrid}
-                      onChange={(e) =>
-                        store.setUi({ showGrid: e.target.checked })
-                      }
-                    />
-                  </label>
-                  <label className={s.checkbox}>
-                    <span>Show subgrid</span>
-                    <input
-                      type="checkbox"
-                      checked={showSubgrid}
-                      onChange={(e) =>
-                        store.setUi({ showSubgrid: e.target.checked })
-                      }
-                    />
-                  </label>
-                  <label className={s.checkbox}>
-                    <span>Snap to grid</span>
-                    <input
-                      type="checkbox"
-                      checked={snapEnabled}
-                      onChange={(e) =>
-                        store.setUi({ snapEnabled: e.target.checked })
-                      }
-                    />
-                  </label>
-                  <div className={s.row}>
-                    <Select
-                      label="Snap increment"
-                      items={SNAP_INCS}
-                      value={snapIncrement}
-                      onValueChange={(
-                        inc: (typeof SNAP_INCS)[number]["value"],
-                      ) => store.setUi({ snapIncrement: inc })}
-                    />
-                  </div>
+                  <hr className={s.hr} />
+                  <Checkbox
+                    label="Show grid"
+                    checked={showGrid}
+                    onChange={(e) =>
+                      store.setUi({ showGrid: e.target.checked })
+                    }
+                  />
+                  <Checkbox
+                    label="Show subgrid"
+                    checked={showSubgrid}
+                    onChange={(e) =>
+                      store.setUi({ showSubgrid: e.target.checked })
+                    }
+                  />
+                  <Checkbox
+                    label="Snap to grid"
+                    checked={snapEnabled}
+                    onChange={(e) =>
+                      store.setUi({ snapEnabled: e.target.checked })
+                    }
+                  />
+                  <Select
+                    label="Snap increment"
+                    items={SNAP_INCS}
+                    value={snapIncrement}
+                    onValueChange={(inc: (typeof SNAP_INCS)[number]["value"]) =>
+                      store.setUi({ snapIncrement: inc })
+                    }
+                  />
                 </Popover.Viewport>
               </Popover.Popup>
             </Popover.Positioner>

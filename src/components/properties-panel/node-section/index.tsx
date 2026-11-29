@@ -12,7 +12,7 @@ import {
   useEditorStore,
   useActiveContent,
 } from "../../../hooks/use-editor";
-import NumberField from "../../core/number-field";
+import NumberInput from "../../core/number-input";
 import s from "./styles.module.css";
 import Select from "../../core/select";
 
@@ -47,7 +47,7 @@ export default function NodeSection() {
       </h2>
       <div className={s.rows}>
         <div className={s.pair}>
-          <NumberField
+          <NumberInput
             id="node-x"
             label="X"
             value={state.x}
@@ -58,7 +58,7 @@ export default function NodeSection() {
               )
             }
           />
-          <NumberField
+          <NumberInput
             id="node-y"
             label="Y"
             value={state.y}

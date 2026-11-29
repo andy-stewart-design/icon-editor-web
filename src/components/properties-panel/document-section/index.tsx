@@ -14,10 +14,11 @@ import {
   type Linejoin,
 } from "../../../core";
 import { useEditor, useEditorStore } from "../../../hooks/use-editor";
+import Checkbox from "../../core/checkbox";
 import IconDuplicate from "../../core/icons/duplicate";
 import IconEdit from "../../core/icons/edit";
 import IconTrash from "../../core/icons/trash";
-import NumberField from "../../core/number-field";
+import NumberInput from "../../core/number-input";
 import s from "./styles.module.css";
 
 const CAPS = [
@@ -86,7 +87,7 @@ export default function DocumentSection() {
           </div>
         </div>
 
-        <NumberField
+        <NumberInput
           key={board.id}
           id="doc-artboard-size"
           disabled={editing}
@@ -100,20 +101,17 @@ export default function DocumentSection() {
           }
         />
 
-        <label className={s.checkbox}>
-          <span>Scale on resize</span>
-          <input
-            type="checkbox"
-            checked={resizeMode === "scale"}
-            onChange={(e) =>
-              store.setUi({
-                artboardResizeMode: e.target.checked ? "scale" : "keep",
-              })
-            }
-          />
-        </label>
+        <Checkbox
+          label="Scale on resize"
+          checked={resizeMode === "scale"}
+          onChange={(e) =>
+            store.setUi({
+              artboardResizeMode: e.target.checked ? "scale" : "keep",
+            })
+          }
+        />
 
-        <NumberField
+        <NumberInput
           id="doc-stroke-width"
           step={0.5}
           label="Stroke width"
