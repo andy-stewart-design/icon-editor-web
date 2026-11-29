@@ -1,9 +1,9 @@
-import type { ComponentProps } from "react";
-import s from "./styles.module.css";
+import type { ComponentProps } from 'react'
+import s from './styles.module.css'
 
-type BaseProps = ComponentProps<"input">;
+type BaseProps = ComponentProps<'input'>
 interface Props extends BaseProps {
-  label: string;
+  label: string
 }
 
 export default function Checkbox({ label, ...props }: Props) {
@@ -12,5 +12,5 @@ export default function Checkbox({ label, ...props }: Props) {
       <span>{label}</span>
       <input {...props} type="checkbox" />
     </label>
-  );
+  )
 }

@@ -1,4 +1,4 @@
-import { Popover } from "@base-ui/react/popover";
+import { Popover } from '@base-ui/react/popover'
 
 import {
   activeBoard,
@@ -6,21 +6,21 @@ import {
   workspaceViewport,
   createDefaultDoc,
   fitViewport,
-} from "../../core";
-import { useEditor, useEditorStore } from "../../hooks/use-editor";
-import Select from "../core/select";
-import Checkbox from "../core/checkbox";
-import DrawingTools from "../drawing-tools";
-import CopySvgButton from "../copy-svg-button";
+} from '../../core'
+import { useEditor, useEditorStore } from '../../hooks/use-editor'
+import Select from '../core/select'
+import Checkbox from '../core/checkbox'
+import DrawingTools from '../drawing-tools'
+import CopySvgButton from '../copy-svg-button'
 
-import s from "./styles.module.css";
-import IconMenu from "../core/icons/menu";
+import s from './styles.module.css'
+import IconMenu from '../core/icons/menu'
 
 const SNAP_INCS = [
   { value: 1, label: 1 },
   { value: 0.5, label: 0.5 },
   { value: 0.25, label: 0.25 },
-] as const;
+] as const
 
 // The text is kept as typed, so a half-entered value such as "" or "1." is not overwritten. Each valid
 // number goes to the store, clamped to 0 or more. Blur shows the stored value again.
@@ -49,34 +49,31 @@ const SNAP_INCS = [
 // }
 
 export default function Toolbar() {
-  const store = useEditorStore();
-  const showGrid = useEditor((e) => e.ui.showGrid);
-  const showSubgrid = useEditor((e) => e.ui.showSubgrid);
-  const snapEnabled = useEditor((e) => e.ui.snapEnabled);
-  const snapIncrement = useEditor((e) => e.ui.snapIncrement);
-  const zoom = useEditor((e) => e.ui.viewport.zoom);
-  const editing = useEditor((e) => e.tx !== null);
+  const store = useEditorStore()
+  const showGrid = useEditor((e) => e.ui.showGrid)
+  const showSubgrid = useEditor((e) => e.ui.showSubgrid)
+  const snapEnabled = useEditor((e) => e.ui.snapEnabled)
+  const snapIncrement = useEditor((e) => e.ui.snapIncrement)
+  const zoom = useEditor((e) => e.ui.viewport.zoom)
+  const editing = useEditor((e) => e.tx !== null)
   // const activeTool = useEditor((e) => e.ui.activeTool);
 
   const fit = () => {
-    const state = store.getState();
-    const { ui } = state;
-    const { size, origin } = activeBoard(state);
+    const state = store.getState()
+    const { ui } = state
+    const { size, origin } = activeBoard(state)
     store.setUi({
-      viewport: workspaceViewport(
-        fitViewport(ui.canvasSize, size, size),
-        origin,
-      ),
-    });
-  };
+      viewport: workspaceViewport(fitViewport(ui.canvasSize, size, size), origin),
+    })
+  }
 
   // Autosave persists the replacement through subscribeCommitted.
   const newDocument = () => {
-    const msg = "Start a new document? The current one will be replaced.";
-    if (!window.confirm(msg)) return;
-    store.replaceDocument(createDefaultDoc());
-    fit();
-  };
+    const msg = 'Start a new document? The current one will be replaced.'
+    if (!window.confirm(msg)) return
+    store.replaceDocument(createDefaultDoc())
+    fit()
+  }
 
   return (
     <div className={s.toolbar}>
@@ -96,8 +93,8 @@ export default function Toolbar() {
                     className={s.action}
                     disabled={editing}
                     onClick={() => {
-                      const { doc, activeBoardId } = store.getState();
-                      store.dispatch(addArtboard(doc, activeBoardId));
+                      const { doc, activeBoardId } = store.getState()
+                      store.dispatch(addArtboard(doc, activeBoardId))
                     }}
                   >
                     Add artboard
@@ -106,23 +103,17 @@ export default function Toolbar() {
                   <Checkbox
                     label="Show grid"
                     checked={showGrid}
-                    onChange={(e) =>
-                      store.setUi({ showGrid: e.target.checked })
-                    }
+                    onChange={(e) => store.setUi({ showGrid: e.target.checked })}
                   />
                   <Checkbox
                     label="Show subgrid"
                     checked={showSubgrid}
-                    onChange={(e) =>
-                      store.setUi({ showSubgrid: e.target.checked })
-                    }
+                    onChange={(e) => store.setUi({ showSubgrid: e.target.checked })}
                   />
                   <Checkbox
                     label="Snap to grid"
                     checked={snapEnabled}
-                    onChange={(e) =>
-                      store.setUi({ snapEnabled: e.target.checked })
-                    }
+                    onChange={(e) => store.setUi({ snapEnabled: e.target.checked })}
                   />
                   <Select
                     label="Snap increment"
@@ -147,5 +138,5 @@ export default function Toolbar() {
         <span className={s.zoom}>{`${Math.round(zoom * 100)}%`}</span>
       </div>
     </div>
-  );
+  )
 }

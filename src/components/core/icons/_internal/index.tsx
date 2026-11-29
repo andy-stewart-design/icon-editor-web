@@ -1,7 +1,7 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps } from 'react'
 
-export interface IconProps extends ComponentProps<"svg"> {
-  size?: number;
+export interface IconProps extends ComponentProps<'svg'> {
+  size?: number
 }
 
 export function Svg({ size = 24, ...props }: IconProps) {
@@ -17,9 +17,9 @@ export function Svg({ size = 24, ...props }: IconProps) {
       strokeLinecap="round"
       strokeLinejoin="round"
     />
-  );
+  )
 }
 
-export function Path(props: ComponentProps<"path">) {
-  return <path {...props} vectorEffect="non-scaling-stroke" />;
+export function Path(props: ComponentProps<'path'>) {
+  return <path {...props} vectorEffect="non-scaling-stroke" />
 }
