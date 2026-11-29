@@ -8,7 +8,6 @@ const base: SnapContext = {
   anchors: [],
   excludeAnchorIds: new Set(),
   bounds: [],
-  guides: [],
 }
 
 describe('snapPoint (AC7 engine)', () => {

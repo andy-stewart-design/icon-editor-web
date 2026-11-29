@@ -20,6 +20,8 @@ import { dispatchKey } from './use-shortcuts'
 
 class ElementStub extends EventTarget {
   tagName = 'INPUT'
+  isContentEditable = false
+  closest = vi.fn(() => null as ElementStub | null)
 }
 
 beforeEach(() => vi.stubGlobal('HTMLElement', ElementStub))
@@ -29,7 +31,12 @@ function setup(doc = createDefaultDoc()) {
   const store = createEditorStore(doc)
   const viewport = { zoom: 4, panX: 50, panY: -25 }
   store.setUi({ viewport, canvasSize: { width: 600, height: 400 } })
-  const press = (key: string, options: KeyboardEventInit, target: EventTarget | null = null) => {
+  const press = (
+    key: string,
+    options: KeyboardEventInit,
+    target: EventTarget | null = null,
+    prevented = false,
+  ) => {
     const e = Object.assign(new Event('keydown', { cancelable: true }), {
       key,
       metaKey: false,
@@ -37,6 +44,7 @@ function setup(doc = createDefaultDoc()) {
       ...options,
     })
     Object.defineProperty(e, 'target', { value: target })
+    if (prevented) e.preventDefault()
     dispatchKey(store, e as KeyboardEvent, new Set())
     return e.defaultPrevented
   }
@@ -44,20 +52,25 @@ function setup(doc = createDefaultDoc()) {
 }
 
 describe('canvas zoom shortcuts', () => {
-  it('centers Fit and actual size on the translated active board', () => {
-    const { store, press } = setup(artboardWorkspace)
-    const board = artboardWorkspace.boards[1]
-    store.activateBoard(board.id)
-    expect(press('0', {})).toBe(true)
-    const center = { x: board.size / 2, y: board.size / 2 }
-    expect(docToScreen(activeViewport(store.getState()), center)).toEqual({ x: 300, y: 200 })
-    expect(store.getState().ui.viewport.zoom).toBe(9.5)
-    expect(press('1', {})).toBe(true)
-    expect(docToScreen(activeViewport(store.getState()), center)).toEqual({ x: 300, y: 200 })
-    expect(store.getState().ui.viewport.zoom).toBe(1)
-  })
+  it.each([{}, { metaKey: true }, { ctrlKey: true }])(
+    'centers Fit and actual size on the translated active board (%j)',
+    (mods) => {
+      const { store, press } = setup(artboardWorkspace)
+      const board = artboardWorkspace.boards[1]
+      store.activateBoard(board.id)
+      expect(press('0', mods)).toBe(true)
+      const center = { x: board.size / 2, y: board.size / 2 }
+      expect(docToScreen(activeViewport(store.getState()), center)).toEqual({ x: 300, y: 200 })
+      expect(store.getState().ui.viewport.zoom).toBe(9.5)
+      expect(press('1', mods)).toBe(true)
+      expect(docToScreen(activeViewport(store.getState()), center)).toEqual({ x: 300, y: 200 })
+      expect(store.getState().ui.viewport.zoom).toBe(1)
+    },
+  )
 
   it.each([
+    ['=', {}],
+    ['+', { shiftKey: true }],
     ['+', { metaKey: true, shiftKey: true }],
     ['+', { ctrlKey: true, code: 'NumpadAdd' }],
     ['=', { ctrlKey: true }],
@@ -79,9 +92,21 @@ describe('canvas zoom shortcuts', () => {
     },
   )
 
+  it('leaves focus in composites and contenteditable, and honors prior cancellation', () => {
+    const { store, viewport, press } = setup()
+    const option = Object.assign(new ElementStub(), { tagName: 'DIV' })
+    option.closest.mockReturnValue(option)
+    const editable = Object.assign(new ElementStub(), { tagName: 'DIV', isContentEditable: true })
+    expect(press('1', {}, option)).toBe(false)
+    expect(option.closest).toHaveBeenCalledWith(expect.stringContaining('[role="listbox"]'))
+    expect(press('0', { metaKey: true }, editable)).toBe(false)
+    expect(press('+', { metaKey: true }, null, true)).toBe(true)
+    expect(store.getState().ui.viewport).toBe(viewport)
+  })
+
   it('leaves unmatched modifiers and editable targets alone', () => {
     const { store, viewport, press } = setup()
-    expect(press('=', {})).toBe(false)
+    expect(press('=', { shiftKey: true })).toBe(false)
     expect(press('+', { ctrlKey: true, altKey: true })).toBe(false)
     expect(press('-', { ctrlKey: true, shiftKey: true })).toBe(false)
     expect(press('=', { ctrlKey: true }, new ElementStub())).toBe(false)

@@ -35,7 +35,6 @@ export function setDocLinejoin(join: Linejoin): Command {
 
 // 'keep' changes only doc.size, so coordinates stay put and shapes may extend past the artboard.
 // 'scale' multiplies every coordinate by newSize / size about the origin (scaleDoc), and stroke widths stay as they are.
-// Guides are derived from size, so they regenerate with no extra work here.
 export type ResizeMode = 'keep' | 'scale'
 
 export function resizeArtboard(size: number, mode: ResizeMode): Command {
