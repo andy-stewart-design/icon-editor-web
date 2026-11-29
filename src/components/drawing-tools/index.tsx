@@ -47,17 +47,6 @@ export default function DrawingTools() {
           value={tool}
           className={s.toggle}
         >
-          {/*<button
-          key={tool}
-          type="button"
-          className={s.button}
-          aria-pressed={activeTool === tool}
-          aria-label={label}
-          title={`${label} (${key})`}
-          onClick={() => store.setUi({ activeTool: tool })}
-        >
-          <Icon size={16} />
-        </button>*/}
           <Icon size={16} />
         </Toggle>
       ))}

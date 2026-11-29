@@ -119,10 +119,16 @@ export default function ShapeSection() {
         </div>
 
         <NumberInput
-          id="doc-stroke-width"
+          id="shape-stroke-width"
           step={0.5}
           label="Stroke width"
-          value={stroke.kind === "same" && stroke.value}
+          value={
+            stroke.kind === "same"
+              ? stroke.value
+              : stroke.kind === "mixed"
+                ? "mixed"
+                : undefined
+          }
           validate={validateStrokeWidth}
           onCommit={(n) =>
             store.dispatch(
