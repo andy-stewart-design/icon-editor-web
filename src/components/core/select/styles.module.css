@@ -4,10 +4,13 @@
     justify-content: space-between;
 }
 
-.label {
+.labelGroup {
     display: flex;
     align-items: center;
     gap: 0.25rem;
+}
+
+.label {
     font-size: 0.8125rem;
     font-weight: 500;
 }

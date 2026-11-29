@@ -124,18 +124,14 @@ export default function DocumentSection() {
           label="Stoke cap"
           items={CAPS}
           value={linecap}
-          onValueChange={(join: (typeof CAPS)[number]["value"]) =>
-            store.dispatch(setDocLinecap(join))
-          }
+          onValueChange={(v) => store.dispatch(setDocLinecap(v))}
         />
 
         <Select
           label="Corner"
           items={JOINS}
           value={linejoin}
-          onValueChange={(join: (typeof JOINS)[number]["value"]) =>
-            store.dispatch(setDocLinejoin(join))
-          }
+          onValueChange={(v) => store.dispatch(setDocLinejoin(v))}
         />
       </div>
     </section>

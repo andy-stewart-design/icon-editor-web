@@ -128,9 +128,7 @@ export default function Toolbar() {
                     label="Snap increment"
                     items={SNAP_INCS}
                     value={snapIncrement}
-                    onValueChange={(inc: (typeof SNAP_INCS)[number]["value"]) =>
-                      store.setUi({ snapIncrement: inc })
-                    }
+                    onValueChange={(v) => store.setUi({ snapIncrement: v })}
                   />
                 </Popover.Viewport>
               </Popover.Popup>

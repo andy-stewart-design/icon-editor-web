@@ -136,11 +136,12 @@ export default function ShapeSection() {
         />
 
         <Select
-          label="Stoke cap"
+          label="Stroke cap"
           items={CAPS}
-          value={linecap.kind === "same" && linecap.value}
-          onValueChange={(join: (typeof CAPS)[number]["value"]) =>
-            store.dispatch(setLinecapOverride(store.getState().selection, join))
+          value={linecap.kind === "same" ? linecap.value : null}
+          placeholder="Mixed"
+          onValueChange={(v) =>
+            store.dispatch(setLinecapOverride(store.getState().selection, v))
           }
           overridden={hasOverride("linecap")}
           onReset={() =>
@@ -151,8 +152,9 @@ export default function ShapeSection() {
         <Select
           label="Corner"
           items={JOINS}
-          value={join.kind === "same" && join.value}
-          onValueChange={(v: (typeof JOINS)[number]["value"]) =>
+          value={join.kind === "same" ? join.value : null}
+          placeholder="Mixed"
+          onValueChange={(v) =>
             store.dispatch(setLinejoinOverride(store.getState().selection, v))
           }
           overridden={hasOverride("linejoin")}

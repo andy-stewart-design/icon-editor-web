@@ -75,8 +75,8 @@ export default function NodeSection() {
           label="Handle mode"
           items={MODES}
           value={mode}
-          onValueChange={(m: (typeof MODES)[number]["value"]) =>
-            store.dispatch(setSelectedNodesMode(store.getState().selection, m))
+          onValueChange={(v) =>
+            store.dispatch(setSelectedNodesMode(store.getState().selection, v))
           }
         />
       </div>
