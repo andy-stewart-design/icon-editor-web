@@ -17,12 +17,12 @@ This plan is an execution contract. A checked box records work performed, not ac
 
 ## Phase overview and delivery boundary
 
-| Phase | Outcome | Dependencies | Exit gate |
-| --- | --- | --- | --- |
-| 0 | Pin v1 export and restore behavior | Existing dependencies and local checkout | Current automated baseline and fixed legacy fixture |
-| 1 | Versioned workspace, active-board editing and Copy SVG | Phase 0 gate | Model-to-browser fixture proof, including legacy parity |
-| 2 | Board management, label movement and resizing | Phase 1 gate | Arrange and edit an icon set through normal controls |
-| 3 | Cursor-based shape transfers and final acceptance | Phase 2 gate | Automated regression and complete browser workflow |
+| Phase | Outcome                                                | Dependencies                             | Exit gate                                               |
+| ----- | ------------------------------------------------------ | ---------------------------------------- | ------------------------------------------------------- |
+| 0     | Pin v1 export and restore behavior                     | Existing dependencies and local checkout | Current automated baseline and fixed legacy fixture     |
+| 1     | Versioned workspace, active-board editing and Copy SVG | Phase 0 gate                             | Model-to-browser fixture proof, including legacy parity |
+| 2     | Board management, label movement and resizing          | Phase 1 gate                             | Arrange and edit an icon set through normal controls    |
+| 3     | Cursor-based shape transfers and final acceptance      | Phase 2 gate                             | Automated regression and complete browser workflow      |
 
 Delivery boundary: one feature-complete PR. Steps are review slices, not separate release units. **Atomic group:** Step 1.2 changes the document version, reader, writer, and existing consumers together. Do not merge, run against real saved data, or roll back only part of that group. Step 3.1 likewise puts ownership changes and undo in the same transaction, not a follow-up fix.
 
@@ -209,17 +209,17 @@ Phase exit gate: Run `pnpm format`, confirm it has not changed unrelated files, 
 
 ## Final acceptance
 
-| Spec acceptance ID | Owning step / gate | Verification and expected result | Evidence location |
-| --- | --- | --- | --- |
-| AC1 | 2.1 | Add and duplicate yield active named boards; the copy is independent. | [step 2.1](evidence/step-2.1.md) |
-| AC2 | 2.2 | Label move carries overflow and undoes once; before/after SVG and other board are unchanged. | [step 2.2](evidence/step-2.2.md) |
-| AC3 | 2.2 | Both size modes target only one board; stroke widths and invalid-input behavior are preserved. | [step 2.2](evidence/step-2.2.md) |
-| AC4 | 2.1 | Delete, undo, redo and final-board guard work, and New resets the workspace. | [step 2.1](evidence/step-2.1.md) |
-| AC5 | 1.2 | Real board/shape clicks, drawing, marquee, Fit and Copy use the right active board. Linked evidence records the original browser check. | [step 1.2](evidence/step-1.2.md) |
-| AC6 | 3.1 | Blank drop, transfer, continued selection, Escape, and single-step undo/redo agree in core and the app. | [step 3.1](evidence/step-3.1.md) |
-| AC7 | 3.1 | Both overlap orders match the cue; node moves do not transfer. | [step 3.1](evidence/step-3.1.md) |
-| AC8 | 1.2, Phase 3 exit | Each Copy has the selected board's dimensions and all and only its owned paths, including overflow. Recheck after transfer in the app. | [step 1.2](evidence/step-1.2.md), [final](evidence/final.md) |
-| AC9 | Phase 3 exit, supported by 0.1 and 1.2 | Use the completed Step 1.2 evidence for exact legacy Copy. Manually verify that committed management and transfer survive reload and an interrupted drag does not. | [step 1.2](evidence/step-1.2.md), [final](evidence/final.md) |
+| Spec acceptance ID | Owning step / gate                     | Verification and expected result                                                                                                                                   | Evidence location                                            |
+| ------------------ | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| AC1                | 2.1                                    | Add and duplicate yield active named boards; the copy is independent.                                                                                              | [step 2.1](evidence/step-2.1.md)                             |
+| AC2                | 2.2                                    | Label move carries overflow and undoes once; before/after SVG and other board are unchanged.                                                                       | [step 2.2](evidence/step-2.2.md)                             |
+| AC3                | 2.2                                    | Both size modes target only one board; stroke widths and invalid-input behavior are preserved.                                                                     | [step 2.2](evidence/step-2.2.md)                             |
+| AC4                | 2.1                                    | Delete, undo, redo and final-board guard work, and New resets the workspace.                                                                                       | [step 2.1](evidence/step-2.1.md)                             |
+| AC5                | 1.2                                    | Real board/shape clicks, drawing, marquee, Fit and Copy use the right active board. Linked evidence records the original browser check.                            | [step 1.2](evidence/step-1.2.md)                             |
+| AC6                | 3.1                                    | Blank drop, transfer, continued selection, Escape, and single-step undo/redo agree in core and the app.                                                            | [step 3.1](evidence/step-3.1.md)                             |
+| AC7                | 3.1                                    | Both overlap orders match the cue; node moves do not transfer.                                                                                                     | [step 3.1](evidence/step-3.1.md)                             |
+| AC8                | 1.2, Phase 3 exit                      | Each Copy has the selected board's dimensions and all and only its owned paths, including overflow. Recheck after transfer in the app.                             | [step 1.2](evidence/step-1.2.md), [final](evidence/final.md) |
+| AC9                | Phase 3 exit, supported by 0.1 and 1.2 | Use the completed Step 1.2 evidence for exact legacy Copy. Manually verify that committed management and transfer survive reload and an interrupted drag does not. | [step 1.2](evidence/step-1.2.md), [final](evidence/final.md) |
 
 Final browser workflow: In the app, add a second board, rename, move and resize the boards, and transfer an overflowing path. Copy both and check the sizes and paths. Give autosave a moment, then reload and check that names, positions, sizes, and artwork survived and Copy still gives the same SVGs. Start another drag and reload before releasing; the last saved layout should still be there. Use the existing legacy verification from Step 1.2 rather than setting up an old document again.
 
