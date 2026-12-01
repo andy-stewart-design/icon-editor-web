@@ -241,6 +241,7 @@ export function createPenTool(
   return {
     cursor: 'crosshair',
 
+    // A provisional point or pinned contour is still live between presses.
     hasActiveDrawing: () => !!(press || provisional || destination || insertion),
 
     pointerDown(e) {

@@ -43,3 +43,32 @@ Install dependencies with `pnpm install`.
 
 In dev builds, `window.iconEditor` exposes `doc()`, `svg()`, `loadFixture()` and `store` for the browser console. It is not installed in production builds.
 Zoom shortcuts: `0` fits the active artboard, `1` shows 100%, `-` zooms out, and `=` or `+` zooms in. These keys work on their own or with Command or Ctrl. Pinch or Ctrl/Cmd+wheel zooms around the pointer on the canvas, or around the canvas center over editor panels and dropdowns. Plain wheel scroll pans only over the canvas; Space-drag and middle-drag also pan. `G` toggles the grid.
+
+## Pair a local agent
+
+Build and serve the editor with `pnpm build` and
+`pnpm preview --host 127.0.0.1 --port 4173 --strictPort`. Open
+`http://127.0.0.1:4173/` in your browser.
+
+Configure your MCP client to run this stdio helper using Node 24 or newer.
+It uses the installed `app-mcp` **0.0.2** CLI, matching the browser build:
+
+```sh
+node /absolute/path/to/icon-editor-web/node_modules/app-mcp/dist/bin.mjs \
+  --allowed-origin http://127.0.0.1:4173 \
+  --site-url http://127.0.0.1:4173/
+```
+
+Use the exact browser origin (scheme, host and port; no trailing slash) for
+`--allowed-origin` and the full editor URL for `--site-url`. No hosted settings
+need to change. In the MCP client, call `bridge_get_connection_info` for a fresh
+pairing link. Open it in the browser or paste it into **Agent → Pairing link**.
+Allow loopback access if the browser prompts for it.
+
+Once connected, refresh tool discovery in the client if needed. The catalog
+includes `inspect_workspace`, `create_artboard`, `duplicate_artboard`,
+`apply_edits`, `export_svg`, and `capture_preview`. Existing boards start
+read-only. To allow edits to the active board, check **Agent can edit** in
+Properties. Agent-created boards start editable. Grants reset on disconnect,
+reconnect, reload, or workspace replacement. Use **Agent → Disconnect** to
+end the connection.

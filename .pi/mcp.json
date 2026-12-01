@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "app-mcp": {
+      "command": "pnpm",
+      "args": [
+        "exec",
+        "app-mcp",
+        "--allowed-origin",
+        "http://127.0.0.1:4173",
+        "--site-url",
+        "http://127.0.0.1:4173/"
+      ]
+    }
+  }
+}

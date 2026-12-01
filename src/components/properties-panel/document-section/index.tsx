@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+import { useAgentConnection } from '../../../agent/connection'
 import Select from '../../../components/core/select'
 import {
   activeBoard,
@@ -32,6 +34,23 @@ const JOINS = [
   { value: 'miter', label: 'Miter' },
   { value: 'bevel', label: 'Bevel' },
 ] as const satisfies readonly { value: Linejoin; label: string }[]
+
+function AgentGrant({ boardId }: { boardId: string }) {
+  const { agent, state } = useAgentConnection()
+  const token = agent?.getToken()
+  const checked = useSyncExternalStore(
+    agent?.subscribeGrants ?? (() => () => {}),
+    () => token !== undefined && (agent?.canEdit(token, boardId) ?? false),
+  )
+  if (!agent || state.status !== 'connected' || token === undefined) return null
+  return (
+    <Checkbox
+      label="Agent can edit"
+      checked={checked}
+      onChange={(event) => agent.setGrant(token, boardId, event.target.checked)}
+    />
+  )
+}
 
 // Document defaults: stroke width, linecap, linejoin, and artboard size. The artboard size commits immediately;
 // the "On resize" choice (UI state, not history) decides whether shapes stay in place or scale with it.
@@ -86,6 +105,8 @@ export default function DocumentSection() {
             </button>
           </div>
         </div>
+
+        <AgentGrant boardId={board.id} />
 
         <NumberInput
           key={board.id}

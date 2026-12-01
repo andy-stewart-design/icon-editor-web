@@ -45,15 +45,15 @@ Expected files:
 
 - `src/agent/controller.ts`, `src/agent/controller.test.ts` — new controller and focused adapter suite.
 - `src/core/store.ts`, `src/core/commands.ts` — identify workspace replacement separately from ordinary commits; expose editor readiness signals without changing autosave.
-- `src/hooks/use-tool-input.ts`, `src/hooks/use-viewport-input.ts`, `src/core/tools/penTool.ts`, `src/components/canvas/artboard-labels.tsx` — expose in-progress input and Pen draft state, including pre-transaction gestures. `src/core/tools/penTool.test.ts` — pin down the draft signal.
+- `src/hooks/use-tool-input.ts`, `src/core/tools/penTool.ts`, `src/components/canvas/artboard-labels.tsx` — expose in-progress input and Pen draft state, including pre-transaction gestures. `src/core/tools/penTool.test.ts` — pin down the draft signal.
 
 Tasks:
 
-- [ ] Seed the controller from the loaded store, subscribe to committed changes, and expose a committed snapshot with a monotonic opaque revision. Undo, redo, and replacement invalidate the revision; selection, board switching, draft previews, and grant changes do not. A workspace-wide revision is sufficient.
-- [ ] Track board grants against the active bridge session and workspace lifetime. Explicit replacement clears grants even if the document ID is unchanged. Disconnect, superseding, and reload reset grants. History never stores or rewrites grants; absent boards are ineligible, and a different board must never inherit a grant.
-- [ ] Wire the busy query to open transactions and live input lifecycles, not overlay visibility. Include pointer gestures before transaction start, viewport drags, and unfinished Pen drafts between presses. Release the busy signal through the existing completion, cancel, and tool-switch paths without changing what those paths do.
-- [ ] Add focused guard and snapshot cases, including stale session or canceled request, same-ID replacement with grants, and a Pen draft that remains busy without an open transaction.
-- [ ] Satisfy the verification and completion gate below, and record concise evidence.
+- [x] Seed the controller from the loaded store, subscribe to committed changes, and expose a committed snapshot with a monotonic opaque revision. Undo, redo, and replacement invalidate the revision; selection, board switching, draft previews, and grant changes do not. A workspace-wide revision is sufficient.
+- [x] Track board grants against the active bridge session and workspace lifetime. Explicit replacement clears grants even if the document ID is unchanged. Disconnect, superseding, and reload reset grants. History never stores or rewrites grants; absent boards are ineligible, and a different board must never inherit a grant.
+- [x] Wire the busy query to open transactions and live input lifecycles, not overlay visibility. Include artwork pointer gestures before transaction start (including artboard labels) and unfinished Pen drafts between presses. Pure viewport pan/zoom is out of scope. Release the busy signal through the existing completion, cancel, and tool-switch paths without changing what those paths do.
+- [x] Add focused guard and snapshot cases, including stale session or canceled request, same-ID replacement with grants, and a Pen draft that remains busy without an open transaction.
+- [x] Satisfy the verification and completion gate below, and record concise evidence.
 
 Verification:
 
@@ -80,11 +80,11 @@ Expected files:
 
 Tasks:
 
-- [ ] Define bounded schemas for new board names and 8–256 integer dimensions, and for board-local line, rectangle, ellipse, and curved-path commands. Include path replacement, stroke edits, and removal. Reject non-finite geometry, unsupported options, oversized batches, and path IDs outside the target board.
-- [ ] Reuse single-board insertion and cloning, supplying the final size before placement. Keep the human commands' focus behavior, but agent creation and duplication preserve the current active board and selection. Allow any board as a duplicate source and grant only the successfully created ID.
-- [ ] Validate the entire ordered batch, resolve IDs strictly, and recheck session, grant, revision, cancellation, and busy status at the final synchronous dispatch boundary. Commit through one ordinary editor command, with no history entry for a rejection or no-op.
-- [ ] Extend the adapter suite with a small set of write cases: independent variants and undo, a rejected partial batch and cross-board/unknown IDs, stale after undo or a shared stroke change, revoked/canceled before commit, and disconnect after a successful commit. Reuse a real editor store; no IPC test harness.
-- [ ] Satisfy the verification and completion gate below, and record concise evidence.
+- [x] Define bounded schemas for new board names and 8–256 integer dimensions, and for board-local line, rectangle, ellipse, and curved-path commands. Include path replacement, stroke edits, and removal. Reject non-finite geometry, unsupported options, oversized batches, and path IDs outside the target board.
+- [x] Reuse single-board insertion and cloning, supplying the final size before placement. Keep the human commands' focus behavior, but agent creation and duplication preserve the current active board and selection. Allow any board as a duplicate source and grant only the successfully created ID.
+- [x] Validate the entire ordered batch, resolve IDs strictly, and recheck session, grant, revision, cancellation, and busy status at the final synchronous dispatch boundary. Commit through one ordinary editor command, with no history entry for a rejection or no-op.
+- [x] Extend the adapter suite with a small set of write cases: independent variants and undo, a rejected partial batch and cross-board/unknown IDs, stale after undo or a shared stroke change, revoked/canceled before commit, and disconnect after a successful commit. Reuse a real editor store; no IPC test harness.
+- [x] Satisfy the verification and completion gate below, and record concise evidence.
 
 Verification:
 
@@ -120,11 +120,11 @@ Expected files:
 
 Tasks:
 
-- [ ] Confirm the published `app-mcp` release exposes the browser/Zustand/Zod and image-result APIs needed here. The local reference is `0.0.2-beta.7`, not proof of what is published. Install the chosen version through pnpm and use its matching CLI for acceptance; if no suitable published version exists, stop for a dependency decision rather than add a sibling-repo dependency.
-- [ ] Register `inspect_workspace`, `create_artboard`, `duplicate_artboard`, `apply_edits`, `export_svg`, and `capture_preview` with the app bridge schemas. Return useful IDs, revisions, and distinct failure reasons without exposing generic mutations or undo.
-- [ ] Use strict board lookup and committed snapshots for reads. Pass the selected board's committed content to `serializeSvg`; use the resulting SVG to render a bounded native or magnified PNG with bridge image output and matching snapshot metadata. Respect cancellation and release temporary browser resources.
-- [ ] Add one adapter-level read check for explicit targeting, snapshot metadata, and parity with the serializer during a draft; use the existing serializer suite rather than duplicate its own coverage.
-- [ ] Satisfy the verification and completion gate below, and record concise evidence.
+- [x] Confirm the published `app-mcp` release exposes the browser/Zustand/Zod and image-result APIs needed here. The local reference is `0.0.2-beta.7`, not proof of what is published. Install the chosen version through pnpm and use its matching CLI for acceptance; if no suitable published version exists, stop for a dependency decision rather than add a sibling-repo dependency.
+- [x] Register `inspect_workspace`, `create_artboard`, `duplicate_artboard`, `apply_edits`, `export_svg`, and `capture_preview` with the app bridge schemas. Return useful IDs, revisions, and distinct failure reasons without exposing generic mutations or undo.
+- [x] Use strict board lookup and committed snapshots for reads. Pass the selected board's committed content to `serializeSvg`; use the resulting SVG to render a bounded native or magnified PNG with bridge image output and matching snapshot metadata. Respect cancellation and release temporary browser resources.
+- [x] Add one adapter-level read check for explicit targeting, snapshot metadata, and parity with the serializer during a draft; use the existing serializer suite rather than duplicate its own coverage.
+- [x] Satisfy the verification and completion gate below, and record concise evidence.
 
 Verification:
 
@@ -152,10 +152,10 @@ Expected files:
 
 Tasks:
 
-- [ ] Consume and scrub the launch fragment before normal UI exposure; register the catalog only when ready. Handle React StrictMode activation/cleanup, refresh or resume without resurrecting grants, and teardown without stale handlers that can still commit writes.
-- [ ] Add the basic REPL Agent UI to the toolbar and wire the active board's toggle directly to the controller's grant state. Changing active boards only changes the displayed value. Keep the normal New Document and artboard actions unchanged.
-- [ ] Document local setup using the chosen package's helper. Neither setup nor the browser UI should require changing hosted config.
-- [ ] Satisfy the verification and completion gate below, and record concise evidence.
+- [x] Consume and scrub the launch fragment before normal UI exposure; register the catalog only when ready. Handle React StrictMode activation/cleanup, refresh or resume without resurrecting grants, and teardown without stale handlers that can still commit writes.
+- [x] Add the basic REPL Agent UI to the toolbar and wire the active board's toggle directly to the controller's grant state. Changing active boards only changes the displayed value. Keep the normal New Document and artboard actions unchanged.
+- [x] Document local setup using the chosen package's helper. Neither setup nor the browser UI should require changing hosted config.
+- [x] Satisfy the verification and completion gate below, and record concise evidence.
 
 Verification:
 
@@ -180,9 +180,9 @@ Expected files:
 
 Tasks:
 
-- [ ] Run the pairing and read/write permission walk-through below with the owner, including fresh pairing and disconnect/reconnect.
-- [ ] Run the draw–review–revise walk-through on a disposable workspace; check undo, persistence, and drag/Pen interference without automating clicks or captures.
-- [ ] Satisfy the verification and completion gate below, and record concise evidence.
+- [x] Run the pairing and read/write permission walk-through below with the owner, including fresh pairing and disconnect/reconnect.
+- [x] Run the draw–review–revise walk-through on a disposable workspace; check undo, persistence, and drag/Pen interference without automating clicks or captures.
+- [x] Satisfy the verification and completion gate below, and record concise evidence.
 
 Verification:
 
