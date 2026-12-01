@@ -11,6 +11,7 @@ import { useEditor, useEditorStore } from '../../hooks/use-editor'
 import Select from '../core/select'
 import Checkbox from '../core/checkbox'
 import DrawingTools from '../drawing-tools'
+import AgentConnectionDialog from '../agent-connection-dialog'
 import CopySvgButton from '../copy-svg-button'
 
 import s from './styles.module.css'
@@ -136,6 +137,7 @@ export default function Toolbar() {
       <div className={s.column}>
         <span className={s.zoom}>{`${Math.round(zoom * 100)}%`}</span>
         <CopySvgButton />
+        <AgentConnectionDialog />
       </div>
     </div>
   )

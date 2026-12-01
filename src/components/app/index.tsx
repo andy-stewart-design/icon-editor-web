@@ -1,3 +1,4 @@
+import { AgentContext, startAgentConnection } from '../../agent/connection'
 import { useEffect, useRef, useState } from 'react'
 import { useShortcuts } from '../../hooks/use-shortcuts'
 import { EditorContext } from '../../hooks/use-editor'
@@ -15,7 +16,8 @@ function Shortcuts() {
   return null
 }
 
-export default function App() {
+export default function App({ takeLaunchLink }: { takeLaunchLink: () => string | undefined }) {
+  const [agent, setAgent] = useState<ReturnType<typeof startAgentConnection> | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const shellRef = useRef<HTMLElement>(null)
   const booting = useRef<Promise<Session> | null>(null)
@@ -38,19 +40,38 @@ export default function App() {
     return startPersistence(session.store, session.kv)
   }, [session])
 
+  useEffect(() => {
+    if (!session) return
+    let live = true
+    let connection: ReturnType<typeof startAgentConnection> | undefined
+    // Skip StrictMode's throwaway setup before taking the one-time link or
+    // opening a bridge (whose disconnect would also clear the resume lease).
+    queueMicrotask(() => {
+      if (!live) return
+      connection = startAgentConnection(session.store, takeLaunchLink())
+      setAgent(connection)
+    })
+    return () => {
+      live = false
+      connection?.dispose()
+    }
+  }, [session, takeLaunchLink])
+
   if (!session) return null
 
   return (
     <EditorContext value={session.store}>
-      <Shortcuts />
-      <main ref={shellRef} className={s.appShell}>
-        <Toolbar />
-        <div className={s.workspace}>
-          <Canvas shellRef={shellRef} />
-          <PropertiesPanel />
-        </div>
-        <Notices />
-      </main>
+      <AgentContext value={agent}>
+        <Shortcuts />
+        <main ref={shellRef} className={s.appShell}>
+          <Toolbar />
+          <div className={s.workspace}>
+            <Canvas shellRef={shellRef} />
+            <PropertiesPanel />
+          </div>
+          <Notices />
+        </main>
+      </AgentContext>
     </EditorContext>
   )
 }

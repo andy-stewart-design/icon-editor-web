@@ -25,6 +25,10 @@ export function createAgentController(store: EditorStore) {
   let workspace = store.getState().committed.workspace
   // Board IDs are allocated once by the board commands, and history preserves those IDs.
   const grants = new Set<string>()
+  const grantListeners = new Set<() => void>()
+  const grantsChanged = () => {
+    for (const listener of grantListeners) listener()
+  }
 
   const syncWorkspace = (committed = store.getState().committed) => {
     // Also reconcile on demand: a store listener registered before us may read synchronously.
@@ -43,7 +47,10 @@ export function createAgentController(store: EditorStore) {
       revision: revisionFor(committed.version),
     }
   }
-  const unsubscribe = store.subscribeCommitted(() => syncWorkspace())
+  const unsubscribe = store.subscribeCommitted(() => {
+    syncWorkspace()
+    grantsChanged()
+  })
   const disconnect = (token: AgentSession) => {
     if (session !== token) return
     session = undefined
@@ -97,6 +104,7 @@ export function createAgentController(store: EditorStore) {
       committed.doc.boards.some(({ id }) => id === board.id)
     ) {
       grants.add(board.id)
+      grantsChanged()
     }
     return { status: 'ok', boardId: board.id, revision: result.revision } as const
   }
@@ -114,6 +122,12 @@ export function createAgentController(store: EditorStore) {
       if (session) disconnect(session)
       unsubscribe()
     },
+    subscribeGrants(listener: () => void) {
+      grantListeners.add(listener)
+      return () => {
+        grantListeners.delete(listener)
+      }
+    },
     canEdit(token: AgentSession, boardId: string): boolean {
       const { doc } = snapshot()
       return session === token && grants.has(boardId) && doc.boards.some((b) => b.id === boardId)
@@ -123,6 +137,7 @@ export function createAgentController(store: EditorStore) {
       if (session !== token || !doc.boards.some((b) => b.id === boardId)) return false
       if (allowed) grants.add(boardId)
       else grants.delete(boardId)
+      grantsChanged()
       return true
     },
     guardWrite,

@@ -152,9 +152,9 @@ Expected files:
 
 Tasks:
 
-- [ ] Consume and scrub the launch fragment before normal UI exposure; register the catalog only when ready. Handle React StrictMode activation/cleanup, refresh or resume without resurrecting grants, and teardown without stale handlers that can still commit writes.
-- [ ] Add the basic REPL Agent UI to the toolbar and wire the active board's toggle directly to the controller's grant state. Changing active boards only changes the displayed value. Keep the normal New Document and artboard actions unchanged.
-- [ ] Document local setup using the chosen package's helper. Neither setup nor the browser UI should require changing hosted config.
+- [x] Consume and scrub the launch fragment before normal UI exposure; register the catalog only when ready. Handle React StrictMode activation/cleanup, refresh or resume without resurrecting grants, and teardown without stale handlers that can still commit writes.
+- [x] Add the basic REPL Agent UI to the toolbar and wire the active board's toggle directly to the controller's grant state. Changing active boards only changes the displayed value. Keep the normal New Document and artboard actions unchanged.
+- [x] Document local setup using the chosen package's helper. Neither setup nor the browser UI should require changing hosted config.
 - [ ] Satisfy the verification and completion gate below, and record concise evidence.
 
 Verification:

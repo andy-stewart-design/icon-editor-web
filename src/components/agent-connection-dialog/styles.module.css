@@ -1,0 +1,55 @@
+.trigger {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid #c4c4c4;
+  border-radius: 4px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+
+  & span {
+    color: #525252;
+  }
+}
+
+.dialog {
+  inline-size: min(24rem, calc(100% - 2rem));
+  padding: 1rem;
+  border: 1px solid #c4c4c4;
+  border-radius: 4px;
+  font-size: 0.875rem;
+
+  &::backdrop {
+    background: #0004;
+  }
+
+  & > * + * {
+    margin-block-start: 0.75rem;
+  }
+}
+
+.header,
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.header {
+  justify-content: space-between;
+}
+
+.form {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.controls input {
+  flex: 1;
+  min-inline-size: 0;
+  font: inherit;
+}
+
+.error {
+  color: #9e2525;
+}
