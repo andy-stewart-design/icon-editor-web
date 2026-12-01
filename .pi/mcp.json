@@ -1,9 +1,10 @@
 {
   "mcpServers": {
     "app-mcp": {
-      "command": "node",
+      "command": "pnpm",
       "args": [
-        "/Users/andy/Documents/Development/icon-editor-web/node_modules/app-mcp/dist/bin.mjs",
+        "exec",
+        "app-mcp",
         "--allowed-origin",
         "http://127.0.0.1:4173",
         "--site-url",
