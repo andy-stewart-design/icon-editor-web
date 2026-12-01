@@ -80,11 +80,11 @@ Expected files:
 
 Tasks:
 
-- [ ] Define bounded schemas for new board names and 8–256 integer dimensions, and for board-local line, rectangle, ellipse, and curved-path commands. Include path replacement, stroke edits, and removal. Reject non-finite geometry, unsupported options, oversized batches, and path IDs outside the target board.
-- [ ] Reuse single-board insertion and cloning, supplying the final size before placement. Keep the human commands' focus behavior, but agent creation and duplication preserve the current active board and selection. Allow any board as a duplicate source and grant only the successfully created ID.
-- [ ] Validate the entire ordered batch, resolve IDs strictly, and recheck session, grant, revision, cancellation, and busy status at the final synchronous dispatch boundary. Commit through one ordinary editor command, with no history entry for a rejection or no-op.
-- [ ] Extend the adapter suite with a small set of write cases: independent variants and undo, a rejected partial batch and cross-board/unknown IDs, stale after undo or a shared stroke change, revoked/canceled before commit, and disconnect after a successful commit. Reuse a real editor store; no IPC test harness.
-- [ ] Satisfy the verification and completion gate below, and record concise evidence.
+- [x] Define bounded schemas for new board names and 8–256 integer dimensions, and for board-local line, rectangle, ellipse, and curved-path commands. Include path replacement, stroke edits, and removal. Reject non-finite geometry, unsupported options, oversized batches, and path IDs outside the target board.
+- [x] Reuse single-board insertion and cloning, supplying the final size before placement. Keep the human commands' focus behavior, but agent creation and duplication preserve the current active board and selection. Allow any board as a duplicate source and grant only the successfully created ID.
+- [x] Validate the entire ordered batch, resolve IDs strictly, and recheck session, grant, revision, cancellation, and busy status at the final synchronous dispatch boundary. Commit through one ordinary editor command, with no history entry for a rejection or no-op.
+- [x] Extend the adapter suite with a small set of write cases: independent variants and undo, a rejected partial batch and cross-board/unknown IDs, stale after undo or a shared stroke change, revoked/canceled before commit, and disconnect after a successful commit. Reuse a real editor store; no IPC test harness.
+- [x] Satisfy the verification and completion gate below, and record concise evidence.
 
 Verification:
 

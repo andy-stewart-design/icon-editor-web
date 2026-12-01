@@ -4,14 +4,14 @@ import { artboardFor, type Artboard, type IconDoc } from '../model'
 import { cloneWithNewIds } from './arrange'
 import { translateRecipe } from './selection'
 
-function insertArtboard(
+export function prepareArtboardInsertion(
   doc: IconDoc,
   activeId: string,
   name: string,
   size: number,
   shapes: Artboard['shapes'],
   label: string,
-): Command {
+) {
   const active = artboardFor(doc, activeId)
   const gap = 8
   const y = active.origin.y
@@ -25,32 +25,44 @@ function insertArtboard(
     x = Math.max(x, board.origin.x + board.size + gap)
   }
   const board: Artboard = { id: newId(), name, size, shapes, origin: { x, y } }
-  return {
+  const command: Command = {
     label,
-    activeBoardAfter: board.id,
     recipe: (_, draft) => {
       draft.boards.push(board)
     },
   }
+  return { board, command }
+}
+
+export function prepareArtboardCopy(doc: IconDoc, source: Artboard, name = `${source.name} copy`) {
+  return prepareArtboardInsertion(
+    doc,
+    source.id,
+    name,
+    source.size,
+    source.shapes.map(cloneWithNewIds),
+    'Duplicate artboard',
+  )
 }
 
 export function addArtboard(doc: IconDoc, activeId: string): Command {
   const names = new Set(doc.boards.map((board) => board.name))
   let number = 1
   while (names.has(`Artboard ${number}`)) number++
-  return insertArtboard(doc, activeId, `Artboard ${number}`, 24, [], 'Add artboard')
+  const { board, command } = prepareArtboardInsertion(
+    doc,
+    activeId,
+    `Artboard ${number}`,
+    24,
+    [],
+    'Add artboard',
+  )
+  return { ...command, activeBoardAfter: board.id }
 }
 
 export function duplicateArtboard(doc: IconDoc, activeId: string): Command {
-  const source = artboardFor(doc, activeId)
-  return insertArtboard(
-    doc,
-    activeId,
-    `${source.name} copy`,
-    source.size,
-    source.shapes.map(cloneWithNewIds),
-    'Duplicate artboard',
-  )
+  const { board, command } = prepareArtboardCopy(doc, artboardFor(doc, activeId))
+  return { ...command, activeBoardAfter: board.id }
 }
 
 export function renameArtboard(name: string): Command {
