@@ -58,6 +58,22 @@ describe('pen tool (AC18, AC19)', () => {
     expect(tool.hasActiveDrawing()).toBe(false)
   })
 
+  it('keeps artwork busy between presses without a transaction until finish or retirement', () => {
+    const { store, tool } = setup()
+    store.bindArtworkActivity(tool.hasActiveDrawing)
+    const first = ev(4, 4)
+    for (const finish of [() => tool.keyDown('Enter'), () => tool.deactivate()]) {
+      tool.pointerDown(first)
+      tool.pointerUp(first)
+      expect(store.getState().tx).toBeNull()
+      expect(store.isArtworkBusy()).toBe(true)
+      tool.pointerCancel() // Canceling a press does not abandon the existing drawing.
+      expect(store.isArtworkBusy()).toBe(true)
+      finish()
+      expect(store.isArtworkBusy()).toBe(false)
+    }
+  })
+
   it('click, click-drag, click, then the first node closes a corner/symmetric/corner path in three entries', () => {
     const { store, tool } = setup()
     tool.pointerDown(ev(4, 4))

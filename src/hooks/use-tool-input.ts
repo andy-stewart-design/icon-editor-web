@@ -150,6 +150,9 @@ export function useToolInput(): ToolInput {
     }
 
     install()
+    const unbindActivity = store.bindArtworkActivity(
+      () => gestureRef.current !== null || (toolRef.current?.hasActiveDrawing?.() ?? false),
+    )
     let historyTool: Tool | null = null
     const unbindHistory = store.bindHistoryInput({
       before(direction) {
@@ -222,6 +225,7 @@ export function useToolInput(): ToolInput {
       unbindHistory()
       unsubscribe()
       retire()
+      unbindActivity()
     }
   }, [store])
 

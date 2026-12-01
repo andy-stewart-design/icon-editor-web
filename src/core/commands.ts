@@ -34,6 +34,12 @@ export function createCommands(
   notify: (doc: IconDoc) => void,
   selectionFor: (sel: Selection, doc: IconDoc, boardId: string) => Selection,
 ) {
+  // Publish the committed document in the same transition as history, before subscribers run.
+  const committed = (doc: IconDoc, replace = false): EditorState['committed'] => {
+    const { version, workspace } = api.getState().committed
+    return { doc, version: version + 1, workspace: workspace + (replace ? 1 : 0) }
+  }
+
   // Records one entry and notifies, unless the recipe left the doc reference unchanged.
   const record = (entry: HistoryEntry, endGesture = false): void => {
     const patch = endGesture ? { tx: null } : {}
@@ -45,6 +51,7 @@ export function createCommands(
     api.setState({
       ...patch,
       doc: entry.after,
+      committed: committed(entry.after),
       activeBoardId: entry.boardAfterId,
       selection: entry.selectionAfter,
       history: recordEntry(history, entry),
@@ -119,6 +126,7 @@ export function createCommands(
   const replaceDocument = (doc: IconDoc): void => {
     api.setState({
       doc,
+      committed: committed(doc, true),
       activeBoardId: doc.boards[0].id,
       tx: null,
       history: emptyHistory,
@@ -134,6 +142,7 @@ export function createCommands(
     const { entry } = step
     api.setState({
       doc: entry.before,
+      committed: committed(entry.before),
       activeBoardId: entry.boardBeforeId,
       selection: selectionFor(entry.selectionBefore, entry.before, entry.boardBeforeId),
       history: step.history,
@@ -149,6 +158,7 @@ export function createCommands(
     const { entry } = step
     api.setState({
       doc: entry.after,
+      committed: committed(entry.after),
       activeBoardId: entry.boardAfterId,
       selection: selectionFor(entry.selectionAfter, entry.after, entry.boardAfterId),
       history: step.history,

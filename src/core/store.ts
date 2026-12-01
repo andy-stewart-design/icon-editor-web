@@ -43,6 +43,7 @@ export type Transaction = {
 
 export type EditorState = {
   doc: IconDoc
+  committed: { doc: IconDoc; version: number; workspace: number }
   activeBoardId: string
   selection: Selection
   ui: UiState
@@ -122,6 +123,8 @@ export type EditorStore = {
   update: (recipe: Recipe) => void
   commit: (selectionAfter?: Selection, finish?: GestureFinish) => void
   cancel: () => void
+  bindArtworkActivity: (isActive: () => boolean) => () => void
+  isArtworkBusy: () => boolean
   bindHistoryInput: (input: HistoryInput) => () => void
   undo: () => void
   redo: () => void
@@ -134,6 +137,7 @@ export type EditorStore = {
 export function createEditorStore(initialDoc: IconDoc): EditorStore {
   const api = createStore<EditorState>()(() => ({
     doc: initialDoc,
+    committed: { doc: initialDoc, version: 0, workspace: 0 },
     activeBoardId: initialDoc.boards[0].id,
     selection: emptySelection,
     ui: defaultUi,
@@ -147,6 +151,7 @@ export function createEditorStore(initialDoc: IconDoc): EditorStore {
       artboardFor(doc, boardId),
     )
   const commands = createCommands(api, (doc) => listeners.forEach((l) => l(doc)), selectionFor)
+  const artworkActivity = new Set<() => boolean>()
   let historyInput: HistoryInput | undefined
   let navigating = false
   const navigate = (direction: 'undo' | 'redo') => {
@@ -220,6 +225,17 @@ export function createEditorStore(initialDoc: IconDoc): EditorStore {
       }
     },
     ...commands,
+    bindArtworkActivity: (isActive) => {
+      artworkActivity.add(isActive)
+      return () => {
+        artworkActivity.delete(isActive)
+      }
+    },
+    isArtworkBusy: () => {
+      if (api.getState().tx) return true
+      for (const isActive of artworkActivity) if (isActive()) return true
+      return false
+    },
     bindHistoryInput: (input) => {
       historyInput = input
       return () => {

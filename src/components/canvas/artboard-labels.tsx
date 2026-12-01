@@ -32,6 +32,7 @@ export default function ArtboardLabels({
   }
 
   useEffect(() => {
+    const unbindActivity = store.bindArtworkActivity(() => drag.current !== null)
     const cancel = () => {
       const g = drag.current
       if (!g) return
@@ -56,6 +57,7 @@ export default function ArtboardLabels({
       window.removeEventListener('blur', cancel)
       unsubscribe()
       cancel()
+      unbindActivity()
     }
   }, [store])
 

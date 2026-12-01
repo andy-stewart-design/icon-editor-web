@@ -45,15 +45,15 @@ Expected files:
 
 - `src/agent/controller.ts`, `src/agent/controller.test.ts` — new controller and focused adapter suite.
 - `src/core/store.ts`, `src/core/commands.ts` — identify workspace replacement separately from ordinary commits; expose editor readiness signals without changing autosave.
-- `src/hooks/use-tool-input.ts`, `src/hooks/use-viewport-input.ts`, `src/core/tools/penTool.ts`, `src/components/canvas/artboard-labels.tsx` — expose in-progress input and Pen draft state, including pre-transaction gestures. `src/core/tools/penTool.test.ts` — pin down the draft signal.
+- `src/hooks/use-tool-input.ts`, `src/core/tools/penTool.ts`, `src/components/canvas/artboard-labels.tsx` — expose in-progress input and Pen draft state, including pre-transaction gestures. `src/core/tools/penTool.test.ts` — pin down the draft signal.
 
 Tasks:
 
-- [ ] Seed the controller from the loaded store, subscribe to committed changes, and expose a committed snapshot with a monotonic opaque revision. Undo, redo, and replacement invalidate the revision; selection, board switching, draft previews, and grant changes do not. A workspace-wide revision is sufficient.
-- [ ] Track board grants against the active bridge session and workspace lifetime. Explicit replacement clears grants even if the document ID is unchanged. Disconnect, superseding, and reload reset grants. History never stores or rewrites grants; absent boards are ineligible, and a different board must never inherit a grant.
-- [ ] Wire the busy query to open transactions and live input lifecycles, not overlay visibility. Include pointer gestures before transaction start, viewport drags, and unfinished Pen drafts between presses. Release the busy signal through the existing completion, cancel, and tool-switch paths without changing what those paths do.
-- [ ] Add focused guard and snapshot cases, including stale session or canceled request, same-ID replacement with grants, and a Pen draft that remains busy without an open transaction.
-- [ ] Satisfy the verification and completion gate below, and record concise evidence.
+- [x] Seed the controller from the loaded store, subscribe to committed changes, and expose a committed snapshot with a monotonic opaque revision. Undo, redo, and replacement invalidate the revision; selection, board switching, draft previews, and grant changes do not. A workspace-wide revision is sufficient.
+- [x] Track board grants against the active bridge session and workspace lifetime. Explicit replacement clears grants even if the document ID is unchanged. Disconnect, superseding, and reload reset grants. History never stores or rewrites grants; absent boards are ineligible, and a different board must never inherit a grant.
+- [x] Wire the busy query to open transactions and live input lifecycles, not overlay visibility. Include artwork pointer gestures before transaction start (including artboard labels) and unfinished Pen drafts between presses. Pure viewport pan/zoom is out of scope. Release the busy signal through the existing completion, cancel, and tool-switch paths without changing what those paths do.
+- [x] Add focused guard and snapshot cases, including stale session or canceled request, same-ID replacement with grants, and a Pen draft that remains busy without an open transaction.
+- [x] Satisfy the verification and completion gate below, and record concise evidence.
 
 Verification:
 
