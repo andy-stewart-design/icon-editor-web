@@ -60,18 +60,18 @@ const edit = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('set-stroke'), pathId: id, stroke }),
   z.strictObject({ kind: z.literal('remove'), pathId: id }),
 ])
-export const applyEditsInput = z
-  .strictObject({ ...target, edits: z.array(edit).max(32) })
-  .refine(
-    ({ edits }) =>
-      edits.reduce(
-        (total, op) =>
-          total +
-          ('subpaths' in op ? op.subpaths.reduce((nodes, sub) => nodes + sub.nodes.length, 0) : 0),
-        0,
-      ) <= 256,
-    'A batch may supply at most 256 path nodes',
-  )
+// The bridge advertises structural checks; the controller also enforces the aggregate budget.
+export const applyEditsToolInput = z.strictObject({ ...target, edits: z.array(edit).max(32) })
+export const applyEditsInput = applyEditsToolInput.refine(
+  ({ edits }) =>
+    edits.reduce(
+      (total, op) =>
+        total +
+        ('subpaths' in op ? op.subpaths.reduce((nodes, sub) => nodes + sub.nodes.length, 0) : 0),
+      0,
+    ) <= 256,
+  'A batch may supply at most 256 path nodes',
+)
 
 // Missing fields leave overrides alone; null resets a field to the shared default.
 function patchStroke(original: Style, patch: z.output<typeof stroke>) {

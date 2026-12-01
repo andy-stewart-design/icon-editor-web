@@ -120,11 +120,11 @@ Expected files:
 
 Tasks:
 
-- [ ] Confirm the published `app-mcp` release exposes the browser/Zustand/Zod and image-result APIs needed here. The local reference is `0.0.2-beta.7`, not proof of what is published. Install the chosen version through pnpm and use its matching CLI for acceptance; if no suitable published version exists, stop for a dependency decision rather than add a sibling-repo dependency.
-- [ ] Register `inspect_workspace`, `create_artboard`, `duplicate_artboard`, `apply_edits`, `export_svg`, and `capture_preview` with the app bridge schemas. Return useful IDs, revisions, and distinct failure reasons without exposing generic mutations or undo.
-- [ ] Use strict board lookup and committed snapshots for reads. Pass the selected board's committed content to `serializeSvg`; use the resulting SVG to render a bounded native or magnified PNG with bridge image output and matching snapshot metadata. Respect cancellation and release temporary browser resources.
-- [ ] Add one adapter-level read check for explicit targeting, snapshot metadata, and parity with the serializer during a draft; use the existing serializer suite rather than duplicate its own coverage.
-- [ ] Satisfy the verification and completion gate below, and record concise evidence.
+- [x] Confirm the published `app-mcp` release exposes the browser/Zustand/Zod and image-result APIs needed here. The local reference is `0.0.2-beta.7`, not proof of what is published. Install the chosen version through pnpm and use its matching CLI for acceptance; if no suitable published version exists, stop for a dependency decision rather than add a sibling-repo dependency.
+- [x] Register `inspect_workspace`, `create_artboard`, `duplicate_artboard`, `apply_edits`, `export_svg`, and `capture_preview` with the app bridge schemas. Return useful IDs, revisions, and distinct failure reasons without exposing generic mutations or undo.
+- [x] Use strict board lookup and committed snapshots for reads. Pass the selected board's committed content to `serializeSvg`; use the resulting SVG to render a bounded native or magnified PNG with bridge image output and matching snapshot metadata. Respect cancellation and release temporary browser resources.
+- [x] Add one adapter-level read check for explicit targeting, snapshot metadata, and parity with the serializer during a draft; use the existing serializer suite rather than duplicate its own coverage.
+- [x] Satisfy the verification and completion gate below, and record concise evidence.
 
 Verification:
 

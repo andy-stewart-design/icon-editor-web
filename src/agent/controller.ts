@@ -165,7 +165,7 @@ export function createAgentController(store: EditorStore) {
       if (prepared.status === 'missing-path') return prepared
       if (prepared.status === 'unchanged') {
         const status = guardWrite(guard)
-        return status === 'ok' ? { status, revision, shapeIds: [] } : { status }
+        return status === 'ok' ? { status, revision, shapeIds: [] } : ({ status } as const)
       }
       const result = commit(guard, revision, prepared.command)
       return result.status === 'ok'

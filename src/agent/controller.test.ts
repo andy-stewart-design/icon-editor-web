@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { addArtboard } from '../core/commands/artboards'
-import { createDefaultDoc } from '../core/model'
+import { boardContent, createDefaultDoc } from '../core/model'
+import { serializeSvg } from '../core/serialize'
 import { createEditorStore } from '../core/store'
 import { artboardWorkspace } from '../core/test-fixtures/artboard-workspace'
 import { createAgentController } from './controller'
+import { createAgentTools } from './tools'
 
 function setup(doc = createDefaultDoc()) {
   const store = createEditorStore(doc)
@@ -21,6 +23,31 @@ function setup(doc = createDefaultDoc()) {
 }
 
 describe('agent controller', () => {
+  it('exports only the requested committed board during a draft', async () => {
+    const { store, doc, controller, session, request } = setup(artboardWorkspace)
+    const [active, inactive] = doc.boards
+    const { revision } = controller.snapshot()
+    const tools = createAgentTools(controller, session)
+    const exportSvg = tools.find(({ name }) => name === 'export_svg')!
+    const context = { signal: request.signal }
+    store.begin('Move node')
+    store.update((board) => {
+      board.shapes[0].subpaths[0].nodes[0].p.x = 50
+    })
+    for (const board of [active, inactive]) {
+      expect(await exportSvg.handler({ boardId: board.id }, context)).toEqual({
+        status: 'ok',
+        boardId: board.id,
+        revision,
+        svg: serializeSvg(boardContent(doc, board)),
+      })
+    }
+    expect(await exportSvg.handler({ boardId: 'missing' }, context)).toEqual({
+      status: 'missing-board',
+    })
+    expect(store.getState().activeBoardId).toBe(active.id)
+  })
+
   it('reads only commits and never reuses a revision across undo or redo', () => {
     const { store, doc, controller, session, boardId, guard } = setup(artboardWorkspace)
     const initial = controller.snapshot().revision
