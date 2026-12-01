@@ -12,3 +12,9 @@
 - Avoid explicit return types unless absolutely needed.
 - Casting with `as any` should be a last resort. Always use real type safety. Lean on type inference instead of manually writing new types.
 - Avoid running the `dev` command. If you really need to, ask first.
+
+**When drawing icons:**
+
+- Use the connected editor by default when asked to draw, show, or compare icons.
+- If you can’t access the editor from this session, say so. Don’t silently fall back to local files.
+- Create new artboards for variants unless the user asks to edit an existing one.

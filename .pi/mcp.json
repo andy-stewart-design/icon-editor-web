@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "app-mcp": {
+      "command": "node",
+      "args": [
+        "/Users/andy/Documents/Development/icon-editor-web/node_modules/app-mcp/dist/bin.mjs",
+        "--allowed-origin",
+        "http://127.0.0.1:4173",
+        "--site-url",
+        "http://127.0.0.1:4173/"
+      ]
+    }
+  }
+}
