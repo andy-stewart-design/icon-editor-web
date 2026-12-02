@@ -199,10 +199,10 @@ Expected files: `src/core/geometry/rounded-path.ts`, new `src/core/geometry/curv
 
 Tasks:
 
-- [ ] Detect the actual endpoint directions of the adjoining segments, including cubics whose first or last control coincides with an anchor. Keep already-smooth joins and disallowed modes ineligible.
-- [ ] Find safe, local trim points so the arc is tangent to the retained line and curve at those points. Split without changing the remaining curve, preserve source parameter mapping, and share the existing trim budget and smaller/unrounded fallback.
-- [ ] Extend the shared eligibility result so the inspector and evaluator agree. Add one representative fit case with a Straight node whose neighbor makes a side curved, including reversed path order and retained tangent/source mapping assertions.
-- [ ] Satisfy the verification and completion gate below, and record concise evidence.
+- [x] Detect the actual endpoint directions of the adjoining segments, including cubics whose first or last control coincides with an anchor. Keep already-smooth joins and disallowed modes ineligible.
+- [x] Find safe, local trim points so the arc is tangent to the retained line and curve at those points. Split without changing the remaining curve, preserve source parameter mapping, and share the existing trim budget and smaller/unrounded fallback.
+- [x] Extend the shared eligibility result so the inspector and evaluator agree. Add one representative fit case with a Straight node whose neighbor makes a side curved, including reversed path order and retained tangent/source mapping assertions.
+- [x] Satisfy the verification and completion gate below, and record concise evidence.
 
 Verification: `pnpm test src/core/geometry/rounded-path.test.ts`; expect a tangent fit with ordered source intervals and unchanged line–line fixtures. In the browser, edit the radius of a Straight node next to a neighbor's facing handle and copy SVG. Expect the new join to round via the sidebar without losing the original node or changing the remainder of the curve.
 
@@ -220,10 +220,10 @@ Expected files: `src/core/geometry/curve-fillet.ts`, `src/core/geometry/rounded-
 
 Tasks:
 
-- [ ] Extend local fitting to two curved sides. Choose fits deterministically and verify the retained directions at both trim points, not just the direction change at the original anchor.
-- [ ] Reject non-finite or unsafe candidates and resolve conflicting trim intervals together before emitting pieces. Fall back to a smaller valid fit or the source join without dropping the request; keep evaluation work bounded.
-- [ ] Add a representative curve–curve tangent/shared-interval check and an unsafe or degenerate fit case; confirm a smooth Free join stays unrounded. Reuse existing tests for provenance and export rather than duplicating the renderer suite.
-- [ ] Satisfy the verification and completion gate below, and record concise evidence.
+- [x] Extend local fitting to two curved sides. Choose fits deterministically and verify the retained directions at both trim points, not just the direction change at the original anchor.
+- [x] Reject non-finite or unsafe candidates and resolve conflicting trim intervals together before emitting pieces. Fall back to a smaller valid fit or the source join without dropping the request; keep evaluation work bounded.
+- [x] Add a representative curve–curve tangent/shared-interval check and an unsafe or degenerate fit case; confirm a smooth Free join stays unrounded. Reuse existing tests for provenance and export rather than duplicating the renderer suite.
+- [x] Satisfy the verification and completion gate below, and record concise evidence.
 
 Verification: `pnpm test src/core/geometry/rounded-path.test.ts src/core/serialize/index.test.ts`; expect valid fits to join smoothly, shared trims not to overlap, unusable fits to keep a finite source join and retain the request, and straight and legacy fixtures to remain unchanged. In the browser, adjust a curved corner with independent handles and compare with a Free join that already meets smoothly. Edit the original handles and check that the rounding refits and can be cleared without replacing the source nodes.
 

@@ -1,29 +1,32 @@
+import { cubicPairFillet, curveFillet, endpointDirection } from './curve-fillet'
 import type { PathNode, Pt, Subpath } from '../model'
-import { segmentsOf, straightSourceT, type Segment } from './segments'
+import { segmentsOf, straightSourceT, toBezier, type Segment } from './segments'
 
 const ANGLE_EPSILON = 1e-7 // radians, independent of document scale
 const EDGE_BUDGET = 1 - 1e-8 // leave a nonzero retained interval even at the cap
 
-function direction(a: Pt, b: Pt) {
-  const x = b.x - a.x
-  const y = b.y - a.y
-  const length = Math.hypot(x, y)
-  if (!(length > 0 && Number.isFinite(length))) return undefined
-  return { unit: { x: x / length, y: y / length }, length }
-}
-
 function joinAt(corner: PathNode | undefined, incoming?: Segment, outgoing?: Segment) {
   if (corner?.mode !== 'corner' || !incoming || !outgoing) return { kind: 'none' } as const
-  const a = direction(incoming.from.p, corner.p)
-  const b = direction(corner.p, outgoing.to.p)
-  if ((incoming.straight && !a) || (outgoing.straight && !b)) return { kind: 'none' } as const
-  if (!incoming.straight || !outgoing.straight) return { kind: 'unsupported-curve' } as const
+  const a = endpointDirection(incoming, false)
+  const b = endpointDirection(outgoing, true)
   if (!a || !b) return { kind: 'none' } as const
   const u = a.unit
   const v = b.unit
   const sweep = Math.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y)
   const turn = Math.abs(sweep)
   if (turn <= ANGLE_EPSILON || Math.PI - turn <= ANGLE_EPSILON) return { kind: 'none' } as const
+  if (!incoming.straight && !outgoing.straight)
+    return { kind: 'curve-curve', incoming, outgoing, u, v, sweep } as const
+  if (!incoming.straight || !outgoing.straight) {
+    const curveOutgoing = incoming.straight
+    return {
+      kind: 'line-curve',
+      curveOutgoing,
+      curve: curveOutgoing ? outgoing : incoming,
+      line: curveOutgoing ? incoming : outgoing,
+      lineOut: curveOutgoing ? { x: -u.x, y: -u.y } : v,
+    } as const
+  }
   return { kind: 'line-line', a, b, sweep } as const
 }
 
@@ -36,6 +39,10 @@ function adjacent(segments: Segment[], sp: Subpath, index: number) {
 
 export function classifyCorner(sp: Subpath, nodeIndex: number) {
   return joinAt(sp.nodes[nodeIndex], ...adjacent(segmentsOf(sp), sp, nodeIndex)).kind
+}
+
+export function isRoundableCorner(kind: ReturnType<typeof classifyCorner>) {
+  return kind !== 'none'
 }
 
 export type RetainedPiece = {
@@ -94,11 +101,12 @@ function lineCandidate(corner: PathNode, { a, b, sweep }: LineJoin, requestedRad
     y: -sin * a.unit.y + sign * cos * a.unit.x,
   }
   const request = Number.isFinite(requestedRadius) && requestedRadius > 0 ? requestedRadius : 0
+  const desired = Math.min(request * trimPerRadius, a.length, b.length)
   return {
-    desired: Math.min(request * trimPerRadius, a.length, b.length),
-    // Local solver: the path budget supplies a cap on both sides. A future
-    // curved solver can use source-interval budgets and emit the same pieces.
-    fit(trim: number) {
+    incoming: desired / a.length,
+    outgoing: desired / b.length,
+    fit(incomingScale: number, outgoingScale: number) {
+      const trim = desired * Math.min(incomingScale, outgoingScale)
       const incomingT = 1 - straightSourceT(trim / a.length)
       const outgoingT = straightSourceT(trim / b.length)
       const radius = Math.min(request, trim / trimPerRadius)
@@ -143,31 +151,114 @@ function lineCandidate(corner: PathNode, { a, b, sweep }: LineJoin, requestedRad
   }
 }
 
+function curveCandidate(
+  node: PathNode,
+  join: Extract<ReturnType<typeof joinAt>, { kind: 'line-curve' }>,
+  radius: number,
+) {
+  const { curve, curveOutgoing, line, lineOut } = join
+  const length = Math.hypot(line.to.p.x - line.from.p.x, line.to.p.y - line.from.p.y)
+  const request = Number.isFinite(radius) && radius > 0 ? radius : 0
+  const solve = curveFillet(curve, curveOutgoing, lineOut)
+  const desired = request > 0 ? solve(request, length, 1) : undefined
+  const lineDemand = (desired?.trim ?? 0) / length
+  const curveDemand = desired?.curveT ?? 0
+  return {
+    incoming: curveOutgoing ? lineDemand : curveDemand,
+    outgoing: curveOutgoing ? curveDemand : lineDemand,
+    fit(incomingScale: number, outgoingScale: number) {
+      const lineScale = curveOutgoing ? incomingScale : outgoingScale
+      const curveScale = curveOutgoing ? outgoingScale : incomingScale
+      const solved =
+        lineScale === 1 && curveScale === 1
+          ? desired
+          : solve(request, (desired?.trim ?? 0) * lineScale, curveDemand * curveScale)
+      const localLineT = solved ? straightSourceT(solved.trim / length) : 0
+      const fit = 1 - localLineT < 1 ? solved : undefined
+      const lineT = fit ? localLineT : 0
+      const curveT = fit?.curveT ?? 0
+      return {
+        arc: fit?.arc,
+        incomingT: 1 - (curveOutgoing ? lineT : curveT),
+        outgoingT: curveOutgoing ? curveT : lineT,
+        info: fit?.info ?? {
+          cornerId: node.id,
+          requestedRadius: request,
+          fittedRadius: 0,
+          handle: node.p,
+          handleDirection: { x: 0, y: 0 },
+          handleDistancePerRadius: 0,
+        },
+      }
+    },
+  }
+}
+
+function cubicPairCandidate(
+  node: PathNode,
+  join: Extract<ReturnType<typeof joinAt>, { kind: 'curve-curve' }>,
+  radius: number,
+) {
+  const request = Number.isFinite(radius) && radius > 0 ? radius : 0
+  const { incoming, outgoing, u, v, sweep } = join
+  const solve = cubicPairFillet(incoming, outgoing, u, v, sweep)
+  const desired = solve(request, 1, 1)
+  return {
+    incoming: desired?.incoming ?? 0,
+    outgoing: desired?.outgoing ?? 0,
+    fit(incomingScale: number, outgoingScale: number) {
+      const fit =
+        !desired || (incomingScale === 1 && outgoingScale === 1)
+          ? desired
+          : solve(
+              desired.arc.radius,
+              desired.incoming * incomingScale,
+              desired.outgoing * outgoingScale,
+            )
+      return {
+        arc: fit?.arc,
+        incomingT: 1 - (fit?.incoming ?? 0),
+        outgoingT: fit?.outgoing ?? 0,
+        info: fit
+          ? { ...fit.info, requestedRadius: request }
+          : {
+              cornerId: node.id,
+              requestedRadius: request,
+              fittedRadius: 0,
+              handle: node.p,
+              handleDirection: { x: 0, y: 0 },
+              handleDistancePerRadius: 0,
+            },
+      }
+    },
+  }
+}
+
 export function evaluateRoundedSubpath(sp: Subpath, defaultCornerRadius?: number) {
   const segments = segmentsOf(sp)
   const candidates = sp.nodes.map((node, index) => {
     const join = joinAt(node, ...adjacent(segments, sp, index))
-    return join.kind === 'line-line'
-      ? lineCandidate(node, join, resolveCornerRadius(node, defaultCornerRadius))
-      : undefined
+    const radius = resolveCornerRadius(node, defaultCornerRadius)
+    if (join.kind === 'line-line') return lineCandidate(node, join, radius)
+    if (join.kind === 'line-curve') return curveCandidate(node, join, radius)
+    if (join.kind === 'curve-curve') return cubicPairCandidate(node, join, radius)
   })
-  const trims = candidates.map((candidate) => candidate?.desired ?? 0)
-  // Divide contested edges proportionally using the original local demands,
-  // not already-capped neighbors. Each corner uses the tighter of its two
-  // caps. This is traversal-independent, but can leave some room unused.
+  // Use affine fractions on lines (preserving proportional line–line
+  // budgeting) and source parameter intervals on cubics. Allocate from the
+  // original demands simultaneously, then refit inside both caps.
+  const incomingScale = candidates.map(() => 1)
+  const outgoingScale = candidates.map(() => 1)
   for (const seg of segments) {
     const i = seg.index
     const j = (i + 1) % sp.nodes.length
-    const length = Math.hypot(seg.to.p.x - seg.from.p.x, seg.to.p.y - seg.from.p.y)
-    if (!(length > 0 && Number.isFinite(length))) continue
-    const sum = (candidates[i]?.desired ?? 0) / length + (candidates[j]?.desired ?? 0) / length
+    const sum = (candidates[i]?.outgoing ?? 0) + (candidates[j]?.incoming ?? 0)
     if (sum <= EDGE_BUDGET) continue
     const scale = EDGE_BUDGET / sum
-    trims[i] = Math.min(trims[i], (candidates[i]?.desired ?? 0) * scale)
-    trims[j] = Math.min(trims[j], (candidates[j]?.desired ?? 0) * scale)
+    outgoingScale[i] = scale
+    incomingScale[j] = scale
   }
 
-  const fits = candidates.map((candidate, i) => candidate?.fit(trims[i]))
+  const fits = candidates.map((candidate, i) => candidate?.fit(incomingScale[i], outgoingScale[i]))
   const pieces: (RetainedPiece | CornerArc)[] = []
   for (const source of segments) {
     const from = fits[source.index]
@@ -191,16 +282,22 @@ export function evaluateRoundedSubpath(sp: Subpath, defaultCornerRadius?: number
   }
 }
 
-// Only straight pieces can be clipped by the line–line evaluator. Keep the
-// original handles and cubic parameterization for all untrimmed curves.
-export function retainedSegment({ source, start, end }: RetainedPiece): Segment {
-  if (!source.straight) return source
+// A retained cubic is the exact Bézier restriction, with local parameter
+// s mapping affinely to [t0,t1] on the original segment.
+export function retainedSegment({ source, start, end, t0, t1 }: RetainedPiece): Segment {
+  if (t0 === 0 && t1 === 1) return source
+  const [c1, c2] = source.straight
+    ? [start, end]
+    : toBezier(source)
+        .split(t0, t1)
+        .points.slice(1, 3)
+        .map(({ x, y }) => ({ x, y }))
   return {
     ...source,
-    from: { ...source.from, p: start },
-    to: { ...source.to, p: end },
-    c1: start,
-    c2: end,
+    from: { ...source.from, p: start, hOut: source.straight ? undefined : c1 },
+    to: { ...source.to, p: end, hIn: source.straight ? undefined : c2 },
+    c1,
+    c2,
   }
 }
 

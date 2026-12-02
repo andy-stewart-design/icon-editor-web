@@ -10,7 +10,7 @@ import {
   retractHandles,
   setNodeMode,
 } from '../geometry/nodes'
-import { classifyCorner, resolveCornerRadius } from '../geometry/rounded-path'
+import { classifyCorner, isRoundableCorner, resolveCornerRadius } from '../geometry/rounded-path'
 import { isValidCornerRadius } from '../validation'
 import { resolveSegment, withoutSegment, type NodeRef, type Selection } from '../history'
 import type { BoardContent, PathNode, PathShape, Pt, Subpath } from '../model'
@@ -34,7 +34,6 @@ export type NodePanelState = {
   mode: NodePanelMode | 'mixed'
   hasCornerRadiusOverride: boolean
   cornerRadius: number | 'mixed' | undefined
-  hasUnsupportedCurve: boolean
 }
 
 const EPS = 1e-6
@@ -154,7 +153,7 @@ function editCornerRadius(refs: readonly NodeRef[], radius: number | undefined):
       if (
         !ids.has(node.id) ||
         node.cornerRadius === radius ||
-        classifyCorner(sp, index) !== 'line-line'
+        !isRoundableCorner(classifyCorner(sp, index))
       )
         return node
       const next = { ...node }
@@ -359,21 +358,18 @@ export function nodePanelState(doc: BoardContent, sel: Selection): NodePanelStat
     vals.every((v) => Math.abs(v - vals[0]) < EPS) ? vals[0] : 'mixed'
   const modes = picked.map((r) => nodePanelMode(r.node))
   const requests: number[] = []
-  let hasUnsupportedCurve = false
   let hasCornerRadiusOverride = false
   for (const { node, subpath, shape } of picked) {
     const kind = classifyCorner(subpath, subpath.nodes.indexOf(node))
-    if (kind === 'line-line') {
+    if (isRoundableCorner(kind)) {
       requests.push(resolveCornerRadius(node, shape.defaultCornerRadius))
       hasCornerRadiusOverride ||= node.cornerRadius !== undefined
     }
-    if (kind === 'unsupported-curve') hasUnsupportedCurve = true
   }
   return {
     count: picked.length,
     hasCornerRadiusOverride,
     cornerRadius: requests.some((r) => r !== requests[0]) ? 'mixed' : requests.at(0),
-    hasUnsupportedCurve,
     x: axis(picked.map((r) => r.node.p.x)),
     y: axis(picked.map((r) => r.node.p.y)),
     mode: modes.every((m) => m === modes[0]) ? modes[0] : 'mixed',
