@@ -26,9 +26,8 @@ export function useEditor<T>(selector: (s: EditorState) => T): T {
 }
 
 export function useActiveContent() {
-  const doc = useEditor((state) => state.doc)
   const board = useEditor(activeBoard)
-  return useMemo(() => boardContent(doc, board), [doc, board])
+  return useMemo(() => boardContent(board), [board])
 }
 
 export function useBoardViewport() {

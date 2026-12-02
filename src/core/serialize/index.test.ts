@@ -24,7 +24,7 @@ describe('serializeSvg', () => {
   it('matches the full legacy SVG without cropping or reordering paths', () => {
     const parsed = parseIconDoc(legacyIconDoc)
     if (parsed.kind !== 'ok') throw new Error('expected legacy migration')
-    expect(serializeSvg(boardContent(parsed.doc, parsed.doc.boards[0]))).toBe(legacyIconSvg)
+    expect(serializeSvg(boardContent(parsed.doc.boards[0]))).toBe(legacyIconSvg)
   })
 
   it('exports each board independently even when their local paths overlap', () => {

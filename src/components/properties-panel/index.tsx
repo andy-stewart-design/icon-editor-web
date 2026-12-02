@@ -1,5 +1,5 @@
 import { useEditor } from '../../hooks/use-editor'
-import DocumentSection from './document-section'
+import ArtboardSection from './artboard-section'
 import NodeSection from './node-section'
 import ShapeSection from './shape-section'
 import s from './styles.module.css'
@@ -10,7 +10,7 @@ export default function PropertiesPanel() {
 
   return (
     <aside className={s.panel} aria-label="Properties">
-      <DocumentSection />
+      <ArtboardSection />
       {hasSelection && <ShapeSection />}
       <NodeSection />
     </aside>

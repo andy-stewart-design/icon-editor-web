@@ -68,6 +68,10 @@ describe('loadDocument', () => {
         name: 'Artboard 1',
         origin: { x: 0, y: 0 },
         size: legacyIconDoc.size,
+        strokeWidth: legacyIconDoc.strokeWidth,
+        linecap: legacyIconDoc.linecap,
+        linejoin: legacyIconDoc.linejoin,
+        scaleOnResize: false,
         shapes: legacyIconDoc.shapes,
       },
     ])
@@ -75,9 +79,54 @@ describe('loadDocument', () => {
     expect(kv.writes).toEqual([])
   })
 
+  it.each(['scale', undefined])(
+    'migrates v2 shared stroke defaults and legacy resize mode %s',
+    async (artboardResizeMode) => {
+      const kv = new MemoryKV()
+      const stroke = { strokeWidth: 3, linecap: 'square', linejoin: 'bevel' } as const
+      const boards = artboardWorkspace.boards.map(({ id, name, origin, size, shapes }) => ({
+        id,
+        name,
+        origin,
+        size,
+        shapes: shapes.map((shape, i) =>
+          i === 0 ? { ...shape, style: { strokeWidth: 5 } } : shape,
+        ),
+      }))
+      const raw = { id: artboardWorkspace.id, version: 2, boards, ...stroke, artboardResizeMode }
+      kv.data.set(CURRENT_KEY, raw.id)
+      kv.data.set(docKey(raw.id), raw)
+      const result = await loadDocument(kv, now)
+      expect(result).toEqual({
+        restored: true,
+        notice: null,
+        doc: {
+          id: raw.id,
+          version: 3,
+          boards: boards.map((board) => ({
+            ...board,
+            ...stroke,
+            scaleOnResize: artboardResizeMode === 'scale',
+          })),
+        },
+      })
+      for (const [i, board] of result.doc.boards.entries()) {
+        expect(serializeSvg(board)).toBe(serializeSvg({ ...boards[i], ...stroke }))
+      }
+      expect(kv.writes).toEqual([])
+    },
+  )
+
   it('restores a saved document', async () => {
     const kv = new MemoryKV()
-    const doc = artboardWorkspace
+    const [first, second] = artboardWorkspace.boards
+    const doc: IconDoc = {
+      ...artboardWorkspace,
+      boards: [
+        first,
+        { ...second, scaleOnResize: true, strokeWidth: 4, linecap: 'butt', linejoin: 'bevel' },
+      ],
+    }
     await saveDocument(kv, doc)
     const result = await loadDocument(kv, now)
     expect(result).toEqual({ doc, notice: null, restored: true })
@@ -109,7 +158,7 @@ describe('loadDocument', () => {
 
   it.each([
     ['unreadable record', { foo: 1 }],
-    ['newer version', { ...docWith('doc1'), version: 3 }],
+    ['newer version', { ...docWith('doc1'), version: 4 }],
   ])('AC42: backs up an %s untouched, opens a new doc, and notifies', async (_label, bad) => {
     const kv = new MemoryKV()
     kv.data.set(CURRENT_KEY, 'doc1')

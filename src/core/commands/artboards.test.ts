@@ -16,7 +16,7 @@ it('adds an empty board in the first free spot to the right without altering the
   const store = createEditorStore(artboardWorkspace)
   const { doc, activeBoardId } = store.getState()
   const [source, blocker] = doc.boards
-  const svg = serializeSvg(boardContent(doc, source))
+  const svg = serializeSvg(boardContent(source))
   store.dispatch(addArtboard(doc, activeBoardId))
   const next = store.getState()
   expect(activeBoard(next)).toMatchObject({
@@ -26,7 +26,7 @@ it('adds an empty board in the first free spot to the right without altering the
     origin: { x: blocker.origin.x + blocker.size + 8, y: source.origin.y },
   })
   expect(next.doc.boards[0]).toBe(source)
-  expect(serializeSvg(boardContent(next.doc, next.doc.boards[0]))).toBe(svg)
+  expect(serializeSvg(boardContent(next.doc.boards[0]))).toBe(svg)
 })
 
 it('duplicates full SVG artwork in order with independent data and fresh identities', () => {
@@ -36,7 +36,7 @@ it('duplicates full SVG artwork in order with independent data and fresh identit
   })
   const source = doc.boards[0]
   const store = createEditorStore(doc)
-  const svg = serializeSvg(boardContent(doc, source))
+  const svg = serializeSvg(boardContent(source))
   store.dispatch(duplicateArtboard(doc, source.id))
   const copy = activeBoard(store.getState())
   expect(copy.id).not.toBe(source.id)
@@ -47,7 +47,7 @@ it('duplicates full SVG artwork in order with independent data and fresh identit
   expect(copy.name).toBe('Small copy')
   expect(copy.size).toBe(source.size)
   expect(copy.origin.x).toBe(doc.boards[1].origin.x + doc.boards[1].size + 8)
-  expect(serializeSvg(boardContent(doc, copy))).toBe(svg)
+  expect(serializeSvg(boardContent(copy))).toBe(svg)
   for (const [i, shape] of copy.shapes.entries()) {
     const original = source.shapes[i]
     expect(shape.id).not.toBe(original.id)
@@ -73,8 +73,8 @@ it('duplicates full SVG artwork in order with independent data and fresh identit
     board.shapes[0].subpaths[0].nodes[0].p.x += 1
   })
   const next = store.getState()
-  expect(serializeSvg(boardContent(next.doc, activeBoard(next)))).not.toBe(svg)
-  expect(serializeSvg(boardContent(next.doc, next.doc.boards[0]))).toBe(svg)
+  expect(serializeSvg(boardContent(activeBoard(next)))).not.toBe(svg)
+  expect(serializeSvg(boardContent(next.doc.boards[0]))).toBe(svg)
   expect(next.doc.boards[0].name).toBe('Small')
 })
 
@@ -95,7 +95,7 @@ it('does not record deleting the final board or renaming it to a blank or unchan
 it('moves an overflowing board over another without changing either SVG, in one committed edit', () => {
   const doc = artboardWorkspace
   const [other, source] = doc.boards
-  const svg = serializeSvg(boardContent(doc, source))
+  const svg = serializeSvg(boardContent(source))
   const store = createEditorStore(doc)
   const saved: unknown[] = []
   store.subscribeCommitted((next) => saved.push(next))
@@ -108,7 +108,7 @@ it('moves an overflowing board over another without changing either SVG, in one 
   expect(moved.boards[1]).toEqual({ ...source, origin: other.origin })
   expect(moved.boards[1].shapes).toBe(source.shapes)
   expect(moved.boards[0]).toBe(other)
-  expect(serializeSvg(boardContent(moved, moved.boards[1]))).toBe(svg)
+  expect(serializeSvg(boardContent(moved.boards[1]))).toBe(svg)
   expect(saved).toHaveLength(0)
   store.commit()
   expect(saved).toEqual([moved])

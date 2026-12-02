@@ -7,9 +7,10 @@ import {
   duplicateArtboard,
   renameArtboard,
   resizeArtboard,
-  setDocLinecap,
-  setDocLinejoin,
-  setDocStrokeWidth,
+  setArtboardLinecap,
+  setArtboardLinejoin,
+  setArtboardStrokeWidth,
+  setArtboardScaleOnResize,
   validateArtboardSize,
   validateStrokeWidth,
   type Linecap,
@@ -52,22 +53,16 @@ function AgentGrant({ boardId }: { boardId: string }) {
   )
 }
 
-// Document defaults: stroke width, linecap, linejoin, and artboard size. The artboard size commits immediately;
-// the "On resize" choice (UI state, not history) decides whether shapes stay in place or scale with it.
-export default function DocumentSection() {
+export default function ArtboardSection() {
   const store = useEditorStore()
-  const resizeMode = useEditor((e) => e.ui.artboardResizeMode)
-  const strokeWidth = useEditor((e) => e.doc.strokeWidth)
-  const linecap = useEditor((e) => e.doc.linecap)
-  const linejoin = useEditor((e) => e.doc.linejoin)
   const board = useEditor(activeBoard)
   const canDelete = useEditor((e) => e.doc.boards.length > 1)
   const editing = useEditor((e) => e.tx !== null)
 
   return (
-    <section className={s.section} aria-labelledby="document-section-heading">
-      <h2 id="document-section-heading" className={s.heading}>
-        Document
+    <section className={s.section} aria-labelledby="artboard-section-heading">
+      <h2 id="artboard-section-heading" className={s.heading}>
+        Artboard
       </h2>
       <div className={s.rows}>
         <div role="group" aria-label="Active artboard" className={s.artboard}>
@@ -110,47 +105,46 @@ export default function DocumentSection() {
 
         <NumberInput
           key={board.id}
-          id="doc-artboard-size"
+          id="artboard-size"
           disabled={editing}
           label="Size"
           value={board.size}
           validate={validateArtboardSize}
-          onCommit={(n) =>
-            store.dispatch(resizeArtboard(n, store.getState().ui.artboardResizeMode))
-          }
+          onCommit={(n) => store.dispatch(resizeArtboard(n))}
         />
 
         <Checkbox
           label="Scale on resize"
-          checked={resizeMode === 'scale'}
-          onChange={(e) =>
-            store.setUi({
-              artboardResizeMode: e.target.checked ? 'scale' : 'keep',
-            })
-          }
+          checked={board.scaleOnResize}
+          disabled={editing}
+          onChange={(e) => store.dispatch(setArtboardScaleOnResize(e.target.checked))}
         />
 
         <NumberInput
-          id="doc-stroke-width"
+          key={`${board.id}:stroke`}
+          id="artboard-stroke-width"
+          disabled={editing}
           step={0.5}
           label="Stroke width"
-          value={strokeWidth}
+          value={board.strokeWidth}
           validate={validateStrokeWidth}
-          onCommit={(n) => store.dispatch(setDocStrokeWidth(n))}
+          onCommit={(n) => store.dispatch(setArtboardStrokeWidth(n))}
         />
 
         <Select
-          label="Stoke cap"
+          disabled={editing}
+          label="Stroke cap"
           items={CAPS}
-          value={linecap}
-          onValueChange={(v) => store.dispatch(setDocLinecap(v))}
+          value={board.linecap}
+          onValueChange={(v) => store.dispatch(setArtboardLinecap(v))}
         />
 
         <Select
-          label="Corner"
+          disabled={editing}
+          label="Stroke join"
           items={JOINS}
-          value={linejoin}
-          onValueChange={(v) => store.dispatch(setDocLinejoin(v))}
+          value={board.linejoin}
+          onValueChange={(v) => store.dispatch(setArtboardLinejoin(v))}
         />
       </div>
     </section>

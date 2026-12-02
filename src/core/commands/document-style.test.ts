@@ -1,3 +1,5 @@
+import { serializeSvg } from '../serialize'
+import { addArtboard, duplicateArtboard } from './artboards'
 import {
   artboardWorkspace,
   contentOfFirstBoard,
@@ -10,7 +12,13 @@ import { selectionBounds } from '../geometry/bounds'
 import { type PathShape } from '../model'
 import { validateArtboardSize } from '../validation'
 import { createEditorStore } from '../store'
-import { resizeArtboard, setDocLinecap, setDocStrokeWidth } from './document'
+import {
+  resizeArtboard,
+  setArtboardLinecap,
+  setArtboardStrokeWidth,
+  setArtboardScaleOnResize,
+  setArtboardLinejoin,
+} from './document'
 import {
   resetLinecap,
   selectionField,
@@ -46,7 +54,7 @@ describe('artboard resize (AC27, AC28)', () => {
     l.defaultCornerRadius = 6
     l.subpaths[0].nodes[0].cornerRadius = 3
     const { store } = setup([l])
-    store.dispatch(resizeArtboard(32, 'keep'))
+    store.dispatch(resizeArtboard(32))
     const doc = store.getState().doc
     expect(doc.boards[0].size).toBe(32)
     expect(doc.boards[0].shapes[0]).toEqual(l)
@@ -63,9 +71,10 @@ describe('artboard resize (AC27, AC28)', () => {
     l.defaultCornerRadius = 6
     l.subpaths[0].nodes[0].cornerRadius = 3
     const { store } = setup([l])
+    store.dispatch(setArtboardScaleOnResize(true))
     const doc0 = store.getState().doc
     expect(doc0.boards[0].size).toBe(24)
-    store.dispatch(resizeArtboard(32, 'scale'))
+    store.dispatch(resizeArtboard(32))
     const doc = store.getState().doc
     expect(doc.boards[0].size).toBe(32)
     const [out] = doc.boards[0].shapes
@@ -77,23 +86,87 @@ describe('artboard resize (AC27, AC28)', () => {
     expect(b.x).toBeCloseTo(29.3333, 3)
     expect(b.y).toBeCloseTo(29.3333, 3)
     expect(out.style).toEqual({ strokeWidth: 3 })
-    expect(doc.strokeWidth).toBe(1.5)
+    expect(doc.boards[0].strokeWidth).toBe(1.5)
     store.undo()
     expect(store.getState().doc).toEqual(doc0)
-    expect(store.canUndo()).toBe(false)
+    expect(store.canUndo()).toBe(true)
   })
 })
 
-describe('document settings', () => {
+describe('artboard settings', () => {
   it('a no-op value creates no history entry', () => {
     const { store } = setup([])
-    store.dispatch(setDocStrokeWidth(1.5))
-    store.dispatch(setDocLinecap('round'))
+    store.dispatch(setArtboardStrokeWidth(1.5))
+    store.dispatch(setArtboardLinecap('round'))
     expect(store.getState().history.past).toHaveLength(0)
-    store.dispatch(setDocLinecap('butt'))
-    expect(store.getState().doc.linecap).toBe('butt')
+    store.dispatch(setArtboardLinecap('butt'))
+    expect(store.getState().doc.boards[0].linecap).toBe('butt')
     expect(store.getState().history.past).toHaveLength(1)
   })
+})
+
+it('keeps stroke defaults, resize behavior, history and exports independent across artboards', () => {
+  const store = createEditorStore(artboardWorkspace)
+  const [first, second] = artboardWorkspace.boards
+  store.dispatch(setArtboardStrokeWidth(3))
+  store.dispatch(setArtboardLinecap('square'))
+  store.dispatch(setArtboardLinejoin('bevel'))
+  store.dispatch(setArtboardScaleOnResize(true))
+  expect(store.getState().doc.boards[1]).toBe(second)
+  store.undo()
+  expect(store.getState().doc.boards[0].scaleOnResize).toBe(false)
+  store.redo()
+  expect(store.getState().doc.boards[0].scaleOnResize).toBe(true)
+  store.activateBoard(second.id)
+  store.dispatch(setArtboardStrokeWidth(5))
+  store.dispatch(setArtboardLinecap('butt'))
+  store.dispatch(setArtboardLinejoin('miter'))
+  store.dispatch(resizeArtboard(64))
+  store.activateBoard(first.id)
+  store.dispatch(resizeArtboard(48))
+  const [scaled, kept] = store.getState().doc.boards
+  expect(anchors(scaled.shapes[0])[0]).toEqual({ x: 6, y: 16 })
+  expect(kept.shapes).toBe(second.shapes)
+  expect(serializeSvg(scaled)).toContain(
+    'stroke-width="3" stroke-linecap="square" stroke-linejoin="bevel"',
+  )
+  expect(serializeSvg(kept)).toContain(
+    'stroke-width="5" stroke-linecap="butt" stroke-linejoin="miter"',
+  )
+  store.dispatch(duplicateArtboard(store.getState().doc, scaled.id))
+  const copy = store.getState().doc.boards[2]
+  expect(copy.scaleOnResize).toBe(true)
+  expect(serializeSvg(copy)).toBe(serializeSvg(scaled))
+  store.dispatch(addArtboard(store.getState().doc, copy.id))
+  expect(store.getState().doc.boards[3]).toMatchObject({
+    size: 24,
+    scaleOnResize: false,
+    strokeWidth: 1.5,
+    linecap: 'round',
+    linejoin: 'round',
+  })
+})
+
+it('pastes explicit stroke overrides while inheriting unset fields from the destination', () => {
+  const [first, second] = artboardWorkspace.boards
+  const source = {
+    ...first,
+    strokeWidth: 3,
+    shapes: [
+      { ...first.shapes[0], style: {} },
+      { ...first.shapes[1], style: { strokeWidth: 7 } },
+    ],
+  }
+  const destination = { ...second, strokeWidth: 5 }
+  const store = createEditorStore({ ...artboardWorkspace, boards: [source, destination] })
+  store.setSelection({ shapeIds: source.shapes.map(({ id }) => id), nodes: [] })
+  store.clipboard('copy')
+  store.activateBoard(destination.id)
+  store.clipboard('paste')
+  const board = store.getState().doc.boards[1]
+  const pasted = board.shapes.slice(destination.shapes.length)
+  expect(pasted.map(({ style }) => style)).toEqual([{}, { strokeWidth: 7 }])
+  expect(pasted.map(({ style }) => style.strokeWidth ?? board.strokeWidth)).toEqual([5, 7])
 })
 
 describe('style overrides (AC30)', () => {
@@ -131,7 +204,7 @@ describe('style overrides (AC30)', () => {
     expect(after.style).toEqual({})
   })
 
-  it('an unset field falls back to the doc default and reports no override', () => {
+  it('an unset field falls back to the artboard default and reports no override', () => {
     const a = rect(0, 0, 4, 4)
     const { store, select } = setup([a])
     select(a.id)
@@ -189,7 +262,9 @@ it.each(['keep', 'scale'] as const)('resizes only the active board in %s mode', 
   const [other, source] = artboardWorkspace.boards
   const store = createEditorStore(artboardWorkspace)
   store.activateBoard(source.id)
-  store.dispatch(resizeArtboard(64, mode))
+  store.dispatch(setArtboardScaleOnResize(mode === 'scale'))
+  const beforeResize = store.getState().doc
+  store.dispatch(resizeArtboard(64))
   const doc = store.getState().doc
   const board = doc.boards[1]
   expect(doc.boards[0]).toBe(other)
@@ -198,13 +273,13 @@ it.each(['keep', 'scale'] as const)('resizes only the active board in %s mode', 
   expect(board.size).toBe(64)
   expect(board.shapes.map((shape) => shape.id)).toEqual(source.shapes.map((shape) => shape.id))
   expect(board.shapes[0].style).toEqual(source.shapes[0].style)
-  expect(doc.strokeWidth).toBe(artboardWorkspace.strokeWidth)
+  expect(board.strokeWidth).toBe(source.strokeWidth)
   const factor = mode === 'keep' ? 1 : 2
   expect(anchors(board.shapes[0])).toEqual(
     anchors(source.shapes[0]).map(({ x, y }) => ({ x: x * factor, y: y * factor })),
   )
   store.undo()
-  expect(store.getState().doc).toBe(artboardWorkspace)
+  expect(store.getState().doc).toBe(beforeResize)
 })
 
 it('rejects invalid size text and invalid direct resize commands without changing either board', () => {
@@ -212,8 +287,7 @@ it('rejects invalid size text and invalid direct resize commands without changin
   store.activateBoard(artboardWorkspace.boards[1].id)
   for (const text of ['', 'no', '7', '257', '24.5', 'Infinity']) {
     expect(validateArtboardSize(text)).toEqual({ ok: false })
-    for (const mode of ['keep', 'scale'] as const)
-      store.dispatch(resizeArtboard(Number(text), mode))
+    store.dispatch(resizeArtboard(Number(text)))
   }
   expect(store.getState().doc).toBe(artboardWorkspace)
   expect(store.canUndo()).toBe(false)

@@ -18,7 +18,7 @@ export type Linecap = 'butt' | 'round' | 'square'
 export type Linejoin = 'miter' | 'round' | 'bevel'
 
 export type Style = {
-  strokeWidth?: number // absent = inherit document default
+  strokeWidth?: number // absent = inherit artboard default
   linecap?: Linecap
   linejoin?: Linejoin
   fill?: 'none' // widened post-MVP
@@ -35,22 +35,35 @@ export type Shape = PathShape // union kept for future widening
 
 export type StrokeDefaults = { strokeWidth: number; linecap: Linecap; linejoin: Linejoin }
 export type BoardContent = StrokeDefaults & { size: number; shapes: Shape[] }
-export type Artboard = Pick<BoardContent, 'size' | 'shapes'> & {
+export type Artboard = BoardContent & {
+  scaleOnResize: boolean
   id: string
   name: string
   origin: Pt
 }
-export type IconDoc = StrokeDefaults & { id: string; version: 2; boards: [Artboard, ...Artboard[]] }
+export type IconDoc = { id: string; version: 3; boards: [Artboard, ...Artboard[]] }
 export type LegacyIconDoc = BoardContent & { id: string; version: 1 }
 
-export const CURRENT_VERSION = 2
+export const CURRENT_VERSION = 3
+
+export const defaultArtboardProperties = () => ({
+  strokeWidth: 1.5,
+  linecap: 'round' as const,
+  linejoin: 'round' as const,
+  scaleOnResize: false,
+})
 
 export function artboardFor(doc: IconDoc, id?: string): Artboard {
   return doc.boards.find((board) => board.id === id) ?? doc.boards[0]
 }
 
-export function boardContent(doc: StrokeDefaults, { size, shapes }: Artboard): BoardContent {
-  const { strokeWidth, linecap, linejoin } = doc
+export function boardContent({
+  size,
+  shapes,
+  strokeWidth,
+  linecap,
+  linejoin,
+}: Artboard): BoardContent {
   return { size, shapes, strokeWidth, linecap, linejoin }
 }
 
@@ -65,11 +78,15 @@ export function createDefaultDoc(): IconDoc {
     id,
     version: CURRENT_VERSION,
     boards: [
-      { id: `${id}:board`, name: 'Artboard 1', origin: { x: 0, y: 0 }, size: 24, shapes: [] },
+      {
+        id: `${id}:board`,
+        name: 'Artboard 1',
+        origin: { x: 0, y: 0 },
+        size: 24,
+        shapes: [],
+        ...defaultArtboardProperties(),
+      },
     ],
-    strokeWidth: 1.5,
-    linecap: 'round',
-    linejoin: 'round',
   }
 }
 
@@ -144,18 +161,35 @@ function checkContent(v: Record<string, unknown>, where: string): void {
   for (const [i, shape] of v.shapes.entries()) checkShape(shape, `${where}.shapes[${i}]`)
 }
 
+function readStrokeDefaults(
+  { strokeWidth, linecap, linejoin }: Record<string, unknown>,
+  where: string,
+) {
+  check(isPosNum(strokeWidth), `${where}.strokeWidth: expected positive number`)
+  check(isLinecap(linecap), `${where}.linecap: invalid value`)
+  check(isLinejoin(linejoin), `${where}.linejoin: invalid value`)
+  return { strokeWidth, linecap, linejoin }
+}
+
 export function parseIconDoc(input: unknown): ParseResult {
   if (isObj(input) && typeof input.version === 'number' && input.version > CURRENT_VERSION) {
     return { kind: 'newerVersion', version: input.version }
   }
   try {
     check(isObj(input), 'expected object')
-    const { id, version, strokeWidth, linecap, linejoin } = input
+    const { id, version } = input
     check(isId(id), 'id: expected non-empty string')
-    check(isPosNum(strokeWidth), 'strokeWidth: expected positive number')
-    check(isLinecap(linecap), 'linecap: invalid value')
-    check(isLinejoin(linejoin), 'linejoin: invalid value')
-    if (version === 1) {
+    check(version === 1 || version === 2 || version === CURRENT_VERSION, 'unsupported version')
+    // The old checkbox was in-memory UI state, not part of saved workspaces.
+    // Honor a legacy record that supplies the old UI field, otherwise use the app default.
+    const legacyProperties =
+      version === CURRENT_VERSION
+        ? undefined
+        : {
+            ...readStrokeDefaults(input, 'document'),
+            scaleOnResize: input.artboardResizeMode === 'scale',
+          }
+    if (version === 1 && legacyProperties) {
       checkContent(input, 'document')
       const { size, shapes } = input as LegacyIconDoc
       return {
@@ -163,14 +197,19 @@ export function parseIconDoc(input: unknown): ParseResult {
         doc: {
           id,
           version: CURRENT_VERSION,
-          strokeWidth,
-          linecap,
-          linejoin,
-          boards: [{ id: `${id}:board`, name: 'Artboard 1', origin: { x: 0, y: 0 }, size, shapes }],
+          boards: [
+            {
+              id: `${id}:board`,
+              name: 'Artboard 1',
+              origin: { x: 0, y: 0 },
+              size,
+              shapes,
+              ...legacyProperties,
+            },
+          ],
         },
       }
     }
-    check(version === CURRENT_VERSION, 'unsupported version')
     check(Array.isArray(input.boards) && input.boards.length > 0, 'boards: expected nonempty array')
     const ids = new Set<string>()
     const shapeOwners = new Map<string, string>()
@@ -183,14 +222,27 @@ export function parseIconDoc(input: unknown): ParseResult {
       check(typeof board.name === 'string', 'board.name: expected string')
       checkPt(board.origin, 'board.origin')
       checkContent(board, 'board')
+      if (version === CURRENT_VERSION) {
+        readStrokeDefaults(board, 'board')
+        check(typeof board.scaleOnResize === 'boolean', 'board.scaleOnResize: expected boolean')
+      }
       for (const shape of (board as Artboard).shapes) {
         const owner = shapeOwners.get(shape.id)
         check(owner === undefined || owner === board.id, 'shape id belongs to multiple boards')
         shapeOwners.set(shape.id, board.id)
       }
     }
-    const { boards } = input as IconDoc
-    return { kind: 'ok', doc: { id, version, boards, strokeWidth, linecap, linejoin } }
+    const [first, ...rest] = (input as IconDoc).boards
+    const migrateBoard = (board: Artboard) =>
+      legacyProperties ? { ...board, ...legacyProperties } : board
+    return {
+      kind: 'ok',
+      doc: {
+        id,
+        version: CURRENT_VERSION,
+        boards: [migrateBoard(first), ...rest.map(migrateBoard)],
+      },
+    }
   } catch (e) {
     if (e instanceof InvalidDoc) return { kind: 'invalid', reason: e.message }
     throw e

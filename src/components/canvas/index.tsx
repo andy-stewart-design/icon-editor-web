@@ -25,7 +25,7 @@ export default function Canvas({ shellRef }: { shellRef: RefObject<HTMLElement |
   // Use the same temporary geometry for the styled path and its selection outline.
   // Nothing outside these render layers reads the preview as document state.
   const displayDoc = useMemo(() => {
-    const content = boardContent(doc, board)
+    const content = boardContent(board)
     if (!preview) return content
     return {
       ...content,
@@ -38,7 +38,7 @@ export default function Canvas({ shellRef }: { shellRef: RefObject<HTMLElement |
           : shape,
       ),
     }
-  }, [doc, board, preview])
+  }, [board, preview])
   // The first non-zero measurement frames the workspace, so a measured canvas means a fitted view.
   // Layers stay unrendered until then, so the default viewport never paints.
   const ready = useEditor((st) => st.ui.canvasSize.width > 0 && st.ui.canvasSize.height > 0)
@@ -87,7 +87,7 @@ export default function Canvas({ shellRef }: { shellRef: RefObject<HTMLElement |
             <ContentLayer
               key={item.id}
               origin={item.origin}
-              doc={item === board ? displayDoc : boardContent(doc, item)}
+              doc={item === board ? displayDoc : boardContent(item)}
             />
           ))}
           <SelectionOutline doc={displayDoc} />

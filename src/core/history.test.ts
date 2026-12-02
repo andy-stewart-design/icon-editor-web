@@ -3,19 +3,17 @@ import { addArtboard, deleteArtboard } from './commands/artboards'
 import { artboardWorkspace } from './test-fixtures/artboard-workspace'
 import { describe, expect, it } from 'vitest'
 import { createEditorStore } from './store'
-import type { Artboard, IconDoc } from './model'
+import { defaultArtboardProperties, type Artboard, type IconDoc } from './model'
 import type { Selection } from './history'
 
 const emptySel: Selection = { shapeIds: [], nodes: [] }
 
 const baseDoc = (): IconDoc => ({
   id: 'doc1',
-  version: 2,
-  strokeWidth: 1.5,
-  linecap: 'round',
-  linejoin: 'round',
+  version: 3,
   boards: [
     {
+      ...defaultArtboardProperties(),
       id: 'board1',
       name: 'Artboard 1',
       size: 24,

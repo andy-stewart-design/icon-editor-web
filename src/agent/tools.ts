@@ -17,7 +17,7 @@ export function createAgentTools(
     const { doc, revision } = controller.snapshot()
     const board = doc.boards.find((board) => board.id === boardId)
     if (!board) return { status: 'missing-board' } as const
-    return { status: 'ok', boardId, revision, content: boardContent(doc, board) } as const
+    return { status: 'ok', boardId, revision, content: boardContent(board) } as const
   }
 
   return [
@@ -30,15 +30,21 @@ export function createAgentTools(
         const { doc, revision, activeBoardId } = controller.snapshot()
         const target = doc.boards.find((board) => board.id === boardId)
         if (boardId !== undefined && !target) return { status: 'missing-board' } as const
-        const boards = doc.boards.map(({ id, name, size }) => ({
-          boardId: id,
-          name,
-          size,
-          canEdit: controller.canEdit(session, id),
-        }))
+        const boards = doc.boards.map(
+          ({ id, name, size, strokeWidth, linecap, linejoin, scaleOnResize }) => ({
+            boardId: id,
+            name,
+            size,
+            strokeWidth,
+            linecap,
+            linejoin,
+            scaleOnResize,
+            canEdit: controller.canEdit(session, id),
+          }),
+        )
         const summary = { status: 'ok', boards, revision, activeBoardId } as const
         if (!target) return summary
-        const { strokeWidth, linecap, linejoin, shapes } = boardContent(doc, target)
+        const { strokeWidth, linecap, linejoin, shapes } = boardContent(target)
         return {
           ...summary,
           board: {
