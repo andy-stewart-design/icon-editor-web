@@ -1,7 +1,10 @@
+import { pathData } from '../serialize'
+import { nearestVisiblePiece, shapeIntersectsRect } from './hit'
+import { subpathBounds } from './bounds'
 import { describe, expect, it } from 'vitest'
-import type { Pt, Subpath } from '../model'
-import { classifyCorner, evaluateRoundedSubpath } from './rounded-path'
-import { evalSegment, straightSourceT } from './segments'
+import type { PathShape, Pt, Subpath } from '../model'
+import { classifyCorner, evaluateRoundedSubpath, retainedSegment } from './rounded-path'
+import { evalSegment, straightSourceT, toBezier } from './segments'
 
 function path(points: number[][], closed = false): Subpath {
   return {
@@ -54,6 +57,7 @@ describe('rounded subpaths', () => {
     const original = evaluateRoundedSubpath(sp)
     expect(original.pieces.map((p) => p.kind)).toEqual(['retained', 'arc', 'retained'])
     sp.nodes[0].hOut = { x: 1, y: 2 }
+    sp.nodes[2].hIn = { x: 4, y: 3 }
     expect(classifyCorner(sp, 1)).toBe('unsupported-curve')
     expect(evaluateRoundedSubpath(sp).pieces[0]).toMatchObject({
       kind: 'retained',
@@ -61,6 +65,7 @@ describe('rounded subpaths', () => {
       t1: 1,
       source: { straight: false, c1: { x: 1, y: 2 } },
     })
+    delete sp.nodes[2].hIn
     delete sp.nodes[0].hOut
     for (const mode of ['smooth', 'symmetric'] as const) {
       sp.nodes[1].mode = mode
@@ -195,4 +200,117 @@ describe('rounded subpaths', () => {
       handle: sp.nodes[1].p,
     })
   })
+})
+
+it('fits a Straight node on a cubic with a coincident endpoint control, in both orders', () => {
+  const sp = path([
+    [0, 0],
+    [10, 0],
+    [7, 10],
+  ])
+  sp.nodes[2].hIn = { x: 8, y: 6 }
+  const request = 2
+  const forward = evaluateRoundedSubpath(sp, request)
+  const reverse = {
+    ...sp,
+    nodes: [...sp.nodes].reverse().map((n) => ({ ...n, hIn: n.hOut, hOut: n.hIn })),
+  }
+  for (const subpath of [sp, reverse]) {
+    expect(classifyCorner(subpath, 1)).toBe('line-curve')
+    const { pieces } = evaluateRoundedSubpath(subpath, request)
+    const [first, arc, last] = pieces
+    if (first?.kind !== 'retained' || arc?.kind !== 'arc' || last?.kind !== 'retained')
+      throw new Error('expected a fillet')
+    expect(arc.radius).toBeCloseTo(request, 10)
+    closePoint(arc.center, (forward.pieces[1] as typeof arc).center)
+    for (const [piece, at] of [
+      [first, 1],
+      [last, 0],
+    ] as const) {
+      const sliced = retainedSegment(piece)
+      const endpoint = at ? arc.start : arc.end
+      const sourceT = at ? piece.t1 : piece.t0
+      closePoint(evalSegment(piece.source, sourceT), endpoint)
+      expect(Math.hypot(endpoint.x - arc.center.x, endpoint.y - arc.center.y)).toBeCloseTo(
+        request,
+        10,
+      )
+      const d = sliced.straight
+        ? { x: sliced.to.p.x - sliced.from.p.x, y: sliced.to.p.y - sliced.from.p.y }
+        : toBezier(sliced).derivative(at)
+      const sign = Math.sign(arc.sweep)
+      closePoint(
+        { x: d.x / Math.hypot(d.x, d.y), y: d.y / Math.hypot(d.x, d.y) },
+        {
+          x: (sign * (arc.center.y - endpoint.y)) / arc.radius,
+          y: (sign * (endpoint.x - arc.center.x)) / arc.radius,
+        },
+      )
+      if (!sliced.straight) {
+        const t = (piece.t0 + piece.t1) / 2
+        const midpoint = evalSegment(piece.source, t)
+        closePoint(evalSegment(sliced, 0.5), midpoint)
+        const shape: PathShape = {
+          id: 'shape',
+          type: 'path',
+          subpaths: [subpath],
+          style: {},
+          defaultCornerRadius: request,
+        }
+        const hit = nearestVisiblePiece(shape, midpoint)
+        expect(hit?.kind).toBe('retained')
+        if (hit?.kind === 'retained') expect(hit.t).toBeCloseTo(t, 3)
+        const { x, y } = subpath.nodes[1].p
+        expect(shapeIntersectsRect(shape, { x: x - 0.01, y: y - 0.01, w: 0.02, h: 0.02 })).toBe(
+          false,
+        )
+        expect(subpathBounds(subpath, request)?.w).toBeLessThan(x)
+        const midpointAngle =
+          Math.atan2(arc.start.y - arc.center.y, arc.start.x - arc.center.x) + arc.sweep / 2
+        expect(
+          nearestVisiblePiece(shape, {
+            x: arc.center.x + arc.radius * Math.cos(midpointAngle),
+            y: arc.center.y + arc.radius * Math.sin(midpointAngle),
+          }),
+        ).toMatchObject({ kind: 'arc', piece: { cornerId: subpath.nodes[1].id } })
+        const cubic = `C${sliced.c1.x} ${sliced.c1.y} ${sliced.c2.x} ${sliced.c2.y} ${sliced.to.p.x} ${sliced.to.p.y}`
+        expect(pathData([subpath], request)).toContain(cubic)
+      }
+    }
+  }
+  expect(evaluateRoundedSubpath(sp, Number.MIN_VALUE).corners).toMatchObject([
+    { requestedRadius: Number.MIN_VALUE, fittedRadius: 0 },
+  ])
+  sp.nodes[2].hIn = { x: 13, y: 0 }
+  expect(classifyCorner(sp, 1)).toBe('none')
+  sp.nodes[2].p = { ...sp.nodes[1].p }
+  expect(classifyCorner(sp, 1)).toBe('none')
+})
+
+it('shares the cubic and a neighboring straight edge without overlapping trims', () => {
+  const sp = path([
+    [0, 20],
+    [0, 0, 100],
+    [20, 0, 100],
+    [20, 10, 100],
+    [40, 10],
+  ])
+  sp.nodes[1].hOut = { x: 7, y: 0.2 }
+  sp.nodes[2].hIn = { x: 13, y: 0.2 }
+  const outline = evaluateRoundedSubpath(sp)
+  expect(evaluateRoundedSubpath(sp)).toEqual(outline)
+  expect(outline.pieces.filter((p) => p.kind === 'arc')).toHaveLength(3)
+  for (const piece of outline.pieces) {
+    if (piece.kind === 'retained') expect(piece.t1).toBeGreaterThan(piece.t0)
+  }
+  const shared = outline.pieces.find((p) => p.kind === 'retained' && p.source.index === 1)
+  expect(shared).toMatchObject({ t0: expect.any(Number), t1: expect.any(Number) })
+  if (shared?.kind !== 'retained') throw new Error('expected shared cubic')
+  expect(shared.t0).toBeGreaterThan(0)
+  expect(shared.t1).toBeLessThan(1)
+  expect(outline.corners.map((c) => c.requestedRadius)).toEqual([100, 100, 100])
+  sp.nodes[2].cornerRadius = 0
+  expect(evaluateRoundedSubpath(sp).corners[0].fittedRadius).toBeGreaterThan(
+    outline.corners[0].fittedRadius,
+  )
 })

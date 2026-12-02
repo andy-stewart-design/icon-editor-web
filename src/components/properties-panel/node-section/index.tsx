@@ -84,7 +84,7 @@ export default function NodeSection() {
           />
         )}
         {state.hasUnsupportedCurve && (
-          <p className={s.label}>Corner radius requires two straight segments.</p>
+          <p className={s.label}>Corner radius is not supported where two curves meet.</p>
         )}
       </div>
     </section>

@@ -199,9 +199,9 @@ Expected files: `src/core/geometry/rounded-path.ts`, new `src/core/geometry/curv
 
 Tasks:
 
-- [ ] Detect the actual endpoint directions of the adjoining segments, including cubics whose first or last control coincides with an anchor. Keep already-smooth joins and disallowed modes ineligible.
-- [ ] Find safe, local trim points so the arc is tangent to the retained line and curve at those points. Split without changing the remaining curve, preserve source parameter mapping, and share the existing trim budget and smaller/unrounded fallback.
-- [ ] Extend the shared eligibility result so the inspector and evaluator agree. Add one representative fit case with a Straight node whose neighbor makes a side curved, including reversed path order and retained tangent/source mapping assertions.
+- [x] Detect the actual endpoint directions of the adjoining segments, including cubics whose first or last control coincides with an anchor. Keep already-smooth joins and disallowed modes ineligible.
+- [x] Find safe, local trim points so the arc is tangent to the retained line and curve at those points. Split without changing the remaining curve, preserve source parameter mapping, and share the existing trim budget and smaller/unrounded fallback.
+- [x] Extend the shared eligibility result so the inspector and evaluator agree. Add one representative fit case with a Straight node whose neighbor makes a side curved, including reversed path order and retained tangent/source mapping assertions.
 - [ ] Satisfy the verification and completion gate below, and record concise evidence.
 
 Verification: `pnpm test src/core/geometry/rounded-path.test.ts`; expect a tangent fit with ordered source intervals and unchanged line–line fixtures. In the browser, edit the radius of a Straight node next to a neighbor's facing handle and copy SVG. Expect the new join to round via the sidebar without losing the original node or changing the remainder of the curve.

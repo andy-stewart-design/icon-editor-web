@@ -10,7 +10,7 @@ import {
   retractHandles,
   setNodeMode,
 } from '../geometry/nodes'
-import { classifyCorner, resolveCornerRadius } from '../geometry/rounded-path'
+import { classifyCorner, isRoundableCorner, resolveCornerRadius } from '../geometry/rounded-path'
 import { isValidCornerRadius } from '../validation'
 import { resolveSegment, withoutSegment, type NodeRef, type Selection } from '../history'
 import type { BoardContent, PathNode, PathShape, Pt, Subpath } from '../model'
@@ -154,7 +154,7 @@ function editCornerRadius(refs: readonly NodeRef[], radius: number | undefined):
       if (
         !ids.has(node.id) ||
         node.cornerRadius === radius ||
-        classifyCorner(sp, index) !== 'line-line'
+        !isRoundableCorner(classifyCorner(sp, index))
       )
         return node
       const next = { ...node }
@@ -363,7 +363,7 @@ export function nodePanelState(doc: BoardContent, sel: Selection): NodePanelStat
   let hasCornerRadiusOverride = false
   for (const { node, subpath, shape } of picked) {
     const kind = classifyCorner(subpath, subpath.nodes.indexOf(node))
-    if (kind === 'line-line') {
+    if (isRoundableCorner(kind)) {
       requests.push(resolveCornerRadius(node, shape.defaultCornerRadius))
       hasCornerRadiusOverride ||= node.cornerRadius !== undefined
     }
