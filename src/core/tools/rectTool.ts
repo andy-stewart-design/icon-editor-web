@@ -4,7 +4,7 @@ import type { Tool, ToolHost } from './types'
 
 export type RectToolOptions = {
   host: ToolHost
-  radius: () => number // corner radius setting, read when a shape is built; makeRect clamps it to min(w, h) / 2
+  radius: () => number // requested corner radius, fitted by the contour evaluator
 }
 
 // Drag from one corner to the opposite one, or with Alt from the center. Shift makes it a square.

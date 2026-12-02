@@ -4,6 +4,8 @@ import {
   nodePanelState,
   setNodePosition,
   setSelectedNodesMode,
+  setSelectedCornerRadius,
+  validateCornerRadius,
   validateBoundsCoord,
   type NodePanelMode,
 } from '../../../core'
@@ -65,6 +67,21 @@ export default function NodeSection() {
           value={mode}
           onValueChange={(v) => store.dispatch(setSelectedNodesMode(store.getState().selection, v))}
         />
+        {state.cornerRadius !== undefined && (
+          <NumberInput
+            id="node-corner-radius"
+            label="Corner radius"
+            value={state.cornerRadius}
+            exact
+            validate={validateCornerRadius}
+            onCommit={(radius) =>
+              store.dispatch(setSelectedCornerRadius(store.getState().selection, radius))
+            }
+          />
+        )}
+        {state.hasUnsupportedCurve && (
+          <p className={s.label}>Corner radius requires two straight segments.</p>
+        )}
       </div>
     </section>
   )

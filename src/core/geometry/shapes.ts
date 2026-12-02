@@ -1,3 +1,4 @@
+import { isValidCornerRadius } from '../validation'
 import { newId } from '../ids'
 import type { NodeMode, PathNode, PathShape, Pt } from '../model'
 
@@ -6,7 +7,7 @@ export const KAPPA = 0.5522847
 const EPS = 1e-9
 
 // Node before ids are assigned. Absent handles mean "at the anchor".
-type Raw = { p: Pt; hIn?: Pt; hOut?: Pt }
+type Raw = { p: Pt; hIn?: Pt; hOut?: Pt; cornerRadius?: number }
 
 const near = (a: Pt, b: Pt): boolean => Math.abs(a.x - b.x) < EPS && Math.abs(a.y - b.y) < EPS
 
@@ -14,6 +15,7 @@ function toNode(id: string, r: Raw, mode: NodeMode): PathNode {
   const node: PathNode = { id, p: r.p, mode }
   if (r.hIn) node.hIn = r.hIn
   if (r.hOut) node.hOut = r.hOut
+  if (r.cornerRadius !== undefined) node.cornerRadius = r.cornerRadius
   return node
 }
 
@@ -25,65 +27,31 @@ function pathOf(closed: boolean, raws: Raw[], mode: NodeMode): PathShape {
   return { id, type: 'path', style: {}, subpaths: [{ id: subId, nodes, closed }] }
 }
 
-// Drops zero-length segments by merging coincident neighbours. The earlier node keeps its incoming handle,
-// the later one contributes its outgoing handle, and the wrap-around pair is merged the same way.
-function mergeCoincident(raws: Raw[]): Raw[] {
-  const out: Raw[] = []
-  for (const r of raws) {
-    const last = out[out.length - 1]
-    if (last && near(last.p, r.p)) {
-      out[out.length - 1] = { p: last.p, hIn: last.hIn, hOut: r.hOut }
-    } else {
-      out.push(r)
-    }
-  }
-  if (out.length > 1 && near(out[out.length - 1].p, out[0].p)) {
-    const tail = out.pop() as Raw
-    out[0] = { p: out[0].p, hIn: tail.hIn, hOut: out[0].hOut }
-  }
-  return out
-}
-
 // Null for a zero-length line, so a click without a drag creates nothing.
 export function makeLine(a: Pt, b: Pt): PathShape | null {
   if (near(a, b)) return null
   return pathOf(false, [{ p: a }, { p: b }], 'corner')
 }
 
-// Null when the width or height is zero. Negative sizes are normalized. The radius is clamped to min(w, h) / 2.
-// Radius 0 gives four corners. Otherwise each corner is a quarter-circle cubic, with merged nodes where
-// a straight edge has collapsed to zero length.
+// Four source corners; the evaluated contour fits the request to the available edge lengths.
 export function makeRect(x: number, y: number, w: number, h: number, r = 0): PathShape | null {
   if (Math.abs(w) < EPS || Math.abs(h) < EPS) return null
   const x0 = Math.min(x, x + w)
   const x1 = Math.max(x, x + w)
   const y0 = Math.min(y, y + h)
   const y1 = Math.max(y, y + h)
-  const rad = Math.min(Math.max(r, 0), (x1 - x0) / 2, (y1 - y0) / 2)
-
-  let raws: Raw[]
-  if (rad === 0) {
-    raws = [
-      { p: { x: x0, y: y0 } },
-      { p: { x: x1, y: y0 } },
-      { p: { x: x1, y: y1 } },
-      { p: { x: x0, y: y1 } },
-    ]
-  } else {
-    const k = KAPPA * rad
-    // Clockwise in document space (y down), starting at the top edge after the top-left corner.
-    raws = [
-      { p: { x: x0 + rad, y: y0 }, hIn: { x: x0 + rad - k, y: y0 } },
-      { p: { x: x1 - rad, y: y0 }, hOut: { x: x1 - rad + k, y: y0 } },
-      { p: { x: x1, y: y0 + rad }, hIn: { x: x1, y: y0 + rad - k } },
-      { p: { x: x1, y: y1 - rad }, hOut: { x: x1, y: y1 - rad + k } },
-      { p: { x: x1 - rad, y: y1 }, hIn: { x: x1 - rad + k, y: y1 } },
-      { p: { x: x0 + rad, y: y1 }, hOut: { x: x0 + rad - k, y: y1 } },
-      { p: { x: x0, y: y1 - rad }, hIn: { x: x0, y: y1 - rad + k } },
-      { p: { x: x0, y: y0 + rad }, hOut: { x: x0, y: y0 + rad - k } },
-    ]
-  }
-  return pathOf(true, mergeCoincident(raws), 'corner')
+  const corners = [
+    { x: x0, y: y0 },
+    { x: x1, y: y0 },
+    { x: x1, y: y1 },
+    { x: x0, y: y1 },
+  ]
+  const request = isValidCornerRadius(r) && r > 0 ? { cornerRadius: r } : {}
+  return pathOf(
+    true,
+    corners.map((p) => ({ p, ...request })),
+    'corner',
+  )
 }
 
 // Null when either radius is zero. Four smooth nodes at the extreme points, with κ-scaled handles.

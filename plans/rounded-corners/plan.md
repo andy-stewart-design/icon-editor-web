@@ -111,10 +111,10 @@ Expected files: `src/core/commands/nodes.ts`, `src/components/properties-panel/n
 
 Tasks:
 
-- [ ] Add an eligible-only radius edit through the document command path. Reject invalid values, track one commit as one undo change, and keep requests on ineligible nodes unchanged.
-- [ ] Reuse the Node inspector's number field and mixed-value pattern; show the requested radius, disable or omit editing if none qualify, and distinguish unsupported curved joins from a zero-radius eligible join.
-- [ ] Switch `makeRect` to four source corner nodes carrying any configured request, with clamping left to the evaluator. Check `makeRect` consumers before removing the baked construction; use the established evaluated contour for all new Rectangle previews and commits.
-- [ ] Replace the baked-rectangle factory assertions with four source nodes, the preserved request, and the fitted outline. Add one command-level case for mixed eligibility and invalid input; leave inspector behavior and reload to the browser.
+- [x] Add an eligible-only radius edit through the document command path. Reject invalid values, track one commit as one undo change, and keep requests on ineligible nodes unchanged.
+- [x] Reuse the Node inspector's number field and mixed-value pattern; show the requested radius, disable or omit editing if none qualify, and distinguish unsupported curved joins from a zero-radius eligible join.
+- [x] Switch `makeRect` to four source corner nodes carrying any configured request, with clamping left to the evaluator. Check `makeRect` consumers before removing the baked construction; use the established evaluated contour for all new Rectangle previews and commits.
+- [x] Replace the baked-rectangle factory assertions with four source nodes, the preserved request, and the fitted outline. Add one command-level case for mixed eligibility and invalid input; leave inspector behavior and reload to the browser.
 - [ ] Satisfy the verification and completion gate below, and record concise evidence.
 
 Verification:

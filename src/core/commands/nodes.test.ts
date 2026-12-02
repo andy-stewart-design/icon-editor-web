@@ -10,6 +10,7 @@ import {
   insertNode,
   nodePanelState,
   setNodePosition,
+  setSelectedCornerRadius,
   setSelectedNodesMode,
 } from './nodes'
 
@@ -60,6 +61,30 @@ describe('node position (AC31)', () => {
       { x: 5, y: 6 },
     ])
   })
+})
+
+it('authors requests on eligible corners only, with one undo entry and no invalid or unchanged edits', () => {
+  const a = n({ x: 0, y: 0 }, { cornerRadius: 9 }) // endpoint
+  const b = n({ x: 10, y: 0 })
+  const c = n({ x: 10, y: 6 }, { cornerRadius: 2 })
+  const d = n({ x: 20, y: 6 })
+  const s = shape([a, b, c, d])
+  const doc = docWith([s])
+  const store = createEditorStore(doc)
+  const sel = { shapeIds: [s.id], nodes: [a, b, c].map((node) => refOf(s, node)) }
+
+  store.dispatch(setSelectedCornerRadius(sel, 15))
+  const after = store.getState().doc
+  expect(nodesOf(after, s).map((node) => node.cornerRadius)).toEqual([9, 15, 15, undefined])
+  for (const radius of [-1, NaN, Infinity, 15]) {
+    store.dispatch(setSelectedCornerRadius(sel, radius))
+    expect(store.getState().doc).toBe(after)
+  }
+  expect(store.getState().history.past).toHaveLength(1)
+  store.undo()
+  expect(nodesOf(store.getState().doc, s)).toEqual([a, b, c, d])
+  store.redo()
+  expect(nodesOf(store.getState().doc, s)).toEqual(nodesOf(after, s))
 })
 
 it('retains source requests on insertion without assigning one to the new node', () => {
@@ -197,7 +222,7 @@ describe('node panel state', () => {
     const doc = docWith([s])
     const sel = (...ns: PathNode[]) => ({ shapeIds: [s.id], nodes: ns.map((x) => refOf(s, x)) })
 
-    expect(nodePanelState(contentOfFirstBoard(doc), sel(straight))).toEqual({
+    expect(nodePanelState(contentOfFirstBoard(doc), sel(straight))).toMatchObject({
       count: 1,
       x: 1,
       y: 1,
@@ -207,13 +232,13 @@ describe('node panel state', () => {
     expect(nodePanelState(contentOfFirstBoard(doc), sel(free))?.mode).toBe('free')
     expect(nodePanelState(contentOfFirstBoard(doc), sel(smooth))?.mode).toBe('smooth')
     expect(nodePanelState(contentOfFirstBoard(doc), sel(sym))?.mode).toBe('symmetric')
-    expect(nodePanelState(contentOfFirstBoard(doc), sel(straight, free))).toEqual({
+    expect(nodePanelState(contentOfFirstBoard(doc), sel(straight, free))).toMatchObject({
       count: 2,
       x: 'mixed',
       y: 1,
       mode: 'mixed',
     })
-    expect(nodePanelState(contentOfFirstBoard(doc), sel(straight, zeroHandle))).toEqual({
+    expect(nodePanelState(contentOfFirstBoard(doc), sel(straight, zeroHandle))).toMatchObject({
       count: 2,
       x: 'mixed',
       y: 1,

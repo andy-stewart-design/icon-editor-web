@@ -11,6 +11,7 @@ interface Props {
   validate: (text: string) => FieldParse
   onCommit: (value: number) => void
   disabled?: boolean
+  exact?: boolean // Display the stored value without rounding.
   step?: number // Arrow Up/Down change per press; Shift is 10×, Alt is 0.1×. Default 1.
   overridden?: boolean
   onReset?: () => void
@@ -31,11 +32,12 @@ export default function NumberInput({
   validate,
   onCommit,
   disabled,
+  exact,
   step = 1,
   overridden,
   onReset,
 }: Props) {
-  const shown = typeof value === 'number' ? formatNumber(value) : ''
+  const shown = typeof value === 'number' ? (exact ? String(value) : formatNumber(value)) : ''
   const [draft, setDraft] = useState<string | null>(null)
   // Mirrors `draft` so a blur right after Enter sees the cleared draft rather than a stale render.
   const latest = useRef<string | null>(null)

@@ -15,7 +15,7 @@ const maxDiff = (a: Pt[], b: Pt[]): number => {
 }
 
 const sample = (): PathShape => {
-  const rect = makeRect(2, 3, 10, 6, 2)
+  const rect = makeRect(2, 3, 10, 6)
   if (!rect) throw new Error('expected a rect')
   return rect
 }

@@ -27,7 +27,7 @@ export type UiState = {
   snapIncrement: SnapIncrement
   mode: EditMode
   activeTool: ActiveTool
-  rectRadius: number // corner radius for the Rectangle tool, in doc units; clamped when the rect is built
+  rectRadius: number // requested corner radius for the Rectangle tool, in doc units
   artboardResizeMode: ResizeMode // how shapes respond when the artboard size field commits; editor UI only
   saveStatus: SaveStatus // 'failing' while the last save attempt failed
   loadNotice: LoadResult['notice'] // set on boot when the stored document was replaced

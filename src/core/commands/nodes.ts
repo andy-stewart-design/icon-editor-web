@@ -10,6 +10,8 @@ import {
   retractHandles,
   setNodeMode,
 } from '../geometry/nodes'
+import { classifyCorner } from '../geometry/rounded-path'
+import { isValidCornerRadius } from '../validation'
 import { resolveSegment, withoutSegment, type NodeRef, type Selection } from '../history'
 import type { BoardContent, PathNode, PathShape, Pt, Subpath } from '../model'
 
@@ -30,6 +32,8 @@ export type NodePanelState = {
   x: number | 'mixed'
   y: number | 'mixed'
   mode: NodePanelMode | 'mixed'
+  cornerRadius: number | 'mixed' | undefined
+  hasUnsupportedCurve: boolean
 }
 
 const EPS = 1e-6
@@ -137,6 +141,29 @@ export function setNodePosition(sel: Selection, pos: { x?: number; y?: number })
     recipe: editSubpaths(sel.nodes, (sp, ids) =>
       moveNodesWith(sp, ids, (n) => ({ x: pos.x ?? n.p.x, y: pos.y ?? n.p.y })),
     ),
+    selectionAfter: sel,
+  }
+}
+
+// Apply a requested radius against the recipe's current source geometry, including during a drag.
+export function setCornerRadiusRecipe(refs: readonly NodeRef[], radius: number): Recipe {
+  if (!isValidCornerRadius(radius)) return () => {}
+  return editSubpaths(refs, (sp, ids) => ({
+    ...sp,
+    nodes: sp.nodes.map((node, index) =>
+      ids.has(node.id) &&
+      (node.cornerRadius ?? 0) !== radius &&
+      classifyCorner(sp, index) === 'line-line'
+        ? { ...node, cornerRadius: radius }
+        : node,
+    ),
+  }))
+}
+
+export function setSelectedCornerRadius(sel: Selection, radius: number): Command {
+  return {
+    label: 'Set corner radius',
+    recipe: setCornerRadiusRecipe(sel.nodes, radius),
     selectionAfter: sel,
   }
 }
@@ -314,8 +341,17 @@ export function nodePanelState(doc: BoardContent, sel: Selection): NodePanelStat
   const axis = (vals: number[]): number | 'mixed' =>
     vals.every((v) => Math.abs(v - vals[0]) < EPS) ? vals[0] : 'mixed'
   const modes = picked.map((r) => nodePanelMode(r.node))
+  const requests: number[] = []
+  let hasUnsupportedCurve = false
+  for (const { node, subpath } of picked) {
+    const kind = classifyCorner(subpath, subpath.nodes.indexOf(node))
+    if (kind === 'line-line') requests.push(node.cornerRadius ?? 0)
+    if (kind === 'unsupported-curve') hasUnsupportedCurve = true
+  }
   return {
     count: picked.length,
+    cornerRadius: requests.some((r) => r !== requests[0]) ? 'mixed' : requests.at(0),
+    hasUnsupportedCurve,
     x: axis(picked.map((r) => r.node.p.x)),
     y: axis(picked.map((r) => r.node.p.y)),
     mode: modes.every((m) => m === modes[0]) ? modes[0] : 'mixed',

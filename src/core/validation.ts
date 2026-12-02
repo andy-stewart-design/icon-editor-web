@@ -44,3 +44,10 @@ export function validateBoundsSize(text: string): FieldParse {
   const r = parseNumber(text)
   return r.ok && isValidBoundsSize(r.value) ? r : { ok: false }
 }
+
+export const isValidCornerRadius = (n: number): boolean => Number.isFinite(n) && n >= 0
+
+export function validateCornerRadius(text: string): FieldParse {
+  const r = parseNumber(text)
+  return r.ok && isValidCornerRadius(r.value) ? r : { ok: false }
+}
