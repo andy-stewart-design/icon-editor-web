@@ -51,41 +51,44 @@ function setup() {
     store,
     show,
   )
-  const key = (type: string, key: string, props = {}) =>
-    win.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { key, ...props }))
-  const pointer = (type: string, clientX = 80, clientY = 70) =>
-    canvas.dispatchEvent(
-      Object.assign(new Event(type, { cancelable: true }), {
-        pointerId: 1,
-        button: 0,
-        isPrimary: true,
-        clientX,
-        clientY,
-      }),
-    )
+  const dispatch = (receiver: EventTarget, type: string, props: object, target?: EventTarget) => {
+    const event = Object.assign(new Event(type, { cancelable: true }), props)
+    if (target) Object.defineProperty(event, 'target', { value: target })
+    return receiver.dispatchEvent(event)
+  }
+  const key = (type: string, key: string, props = {}, target?: HTMLElement) =>
+    dispatch(win, type, { key, ...props }, target)
+  const pointer = (type: string, clientX = 80, clientY = 70, target?: EventTarget) =>
+    dispatch(canvas, type, { pointerId: 1, button: 0, isPrimary: true, clientX, clientY }, target)
   return { win, canvas, store, capture, show, dispose, key, pointer }
 }
 
-it('owns the press and commits only the viewport, even after releasing Z', () => {
-  const t = setup()
-  t.store.selectBoard(t.store.getState().activeBoardId)
-  const before = t.store.getState()
-  expect(t.key('keydown', 'z')).toBe(false)
-  expect(t.pointer('pointerdown')).toBe(false)
-  expect(t.capture.has(1)).toBe(true)
-  t.key('keyup', 'z')
-  t.pointer('pointermove', 280, 150)
-  expect(t.show).toHaveBeenLastCalledWith({ x: 70, y: 50, width: 200, height: 80 })
-  t.pointer('pointerup', 280, 150)
-  const after = t.store.getState()
-  expect(after.ui.viewport).toEqual(
-    fitRegion(start, size, { x: 70, y: 50, width: 200, height: 80 }),
-  )
-  expect(after).toEqual({ ...before, ui: { ...before.ui, viewport: after.ui.viewport } })
-  expect(t.capture.size).toBe(0)
-  expect(t.show).toHaveBeenLastCalledWith(null)
-  t.dispose()
-})
+it.each(['canvas', 'label'])(
+  'zooms from the %s after selecting and focusing a label',
+  (surface) => {
+    const t = setup()
+    t.store.selectBoard(t.store.getState().activeBoardId)
+    const label = artboardLabel()
+    const before = t.store.getState()
+    expect(t.key('keydown', 'z', { ctrlKey: true }, label)).toBe(true)
+    expect(t.pointer('pointerdown')).toBe(true)
+    expect(t.key('keydown', 'z', {}, label)).toBe(false)
+    expect(t.pointer('pointerdown', 80, 70, surface === 'label' ? label : undefined)).toBe(false)
+    expect(t.capture.has(1)).toBe(true)
+    t.key('keyup', 'z', {}, label)
+    t.pointer('pointermove', 280, 150)
+    expect(t.show).toHaveBeenLastCalledWith({ x: 70, y: 50, width: 200, height: 80 })
+    t.pointer('pointerup', 280, 150)
+    const after = t.store.getState()
+    expect(after.ui.viewport).toEqual(
+      fitRegion(start, size, { x: 70, y: 50, width: 200, height: 80 }),
+    )
+    expect(after).toEqual({ ...before, ui: { ...before.ui, viewport: after.ui.viewport } })
+    expect(t.capture.size).toBe(0)
+    expect(t.show).toHaveBeenLastCalledWith(null)
+    t.dispose()
+  },
+)
 
 it.each(['Escape', 'pointercancel', 'lostpointercapture', 'blur', 'viewport change', 'dispose'])(
   'cancels on %s',
@@ -126,17 +129,21 @@ it('does not reserve modified Z or take over a drawing or board drag; Space wins
   t.dispose()
 })
 
+function artboardLabel() {
+  const target = new HTMLElement()
+  Object.defineProperties(target, {
+    tagName: { value: 'BUTTON' },
+    closest: {
+      value: (selector: string) => (selector === 'button[data-artboard-label]' ? target : null),
+    },
+  })
+  return target
+}
+
 it('allows native Space on a label unless Space is used to pan', () => {
   const t = setup()
-  const target = new HTMLElement()
-  Object.defineProperty(target, 'closest', {
-    value: (selector: string) => (selector === 'button[data-artboard-label]' ? target : null),
-  })
-  const space = (type: string) => {
-    const e = Object.assign(new Event(type, { cancelable: true }), { key: ' ', code: 'Space' })
-    Object.defineProperty(e, 'target', { value: target })
-    return t.win.dispatchEvent(e)
-  }
+  const target = artboardLabel()
+  const space = (type: string) => t.key(type, ' ', { code: 'Space' }, target)
   expect(space('keydown')).toBe(true)
   expect(space('keyup')).toBe(true)
   expect(space('keydown')).toBe(true)
