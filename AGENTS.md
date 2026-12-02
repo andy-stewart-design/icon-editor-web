@@ -18,3 +18,7 @@
 - Use the connected editor by default when asked to draw, show, or compare icons.
 - If you can’t access the editor from this session, say so. Don’t silently fall back to local files.
 - Create new artboards for variants unless the user asks to edit an existing one.
+- When working with the pixel grid:
+  - Use the pixel grid as a layout guide, not a snap constraint. Align the icon’s key landmarks first: centerlines, prominent horizontal and vertical runs, and the top, bottom, left, and right of simple shapes like circles.
+  - Keep mirrored features aligned as a pair. Leave diagonal points and Bézier handles off-grid when rounding them would distort the shape.
+  - Account for stroke width: for example, a 1 px horizontal stroke may need a half-pixel centerline so its visible edges land on whole pixels.
