@@ -1,3 +1,4 @@
+import { arcApex, inheritedCornerShape } from '../test-fixtures/rounded-corner'
 import { describe, expect, it } from 'vitest'
 import type { PathShape } from '../model'
 import { shapeBounds } from './bounds'
@@ -24,5 +25,14 @@ describe('shapeBounds', () => {
     expect(box?.y).toBeCloseTo(0, 9)
     expect(box?.w).toBeCloseTo(10, 9)
     expect(box?.h).toBeCloseTo(7.5, 9)
+  })
+})
+
+it('bounds the visible arc extremum, not the clipped anchor or just the tangent points', () => {
+  expect(shapeBounds(inheritedCornerShape)).toEqual({
+    x: 0,
+    y: expect.closeTo(arcApex.y),
+    w: 20,
+    h: expect.closeTo(10 - arcApex.y),
   })
 })

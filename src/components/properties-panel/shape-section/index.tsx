@@ -1,6 +1,9 @@
 import { useMemo } from 'react'
 import {
   resetLinecap,
+  setShapeCornerRadius,
+  shapeCornerRadiusState,
+  validateCornerRadius,
   resetLinejoin,
   resetStrokeWidth,
   selectionField,
@@ -46,6 +49,7 @@ export default function ShapeSection() {
   const stroke = useMemo(() => selectionField(doc, selection, 'strokeWidth'), [doc, selection])
   const linecap = useMemo(() => selectionField(doc, selection, 'linecap'), [doc, selection])
   const join = useMemo(() => selectionField(doc, selection, 'linejoin'), [doc, selection])
+  const radius = shapeCornerRadiusState(doc, selection)
   const hasOverride = (field: StyleField) => selectionHasOverride(doc, selection, field)
 
   // Keeps the other three values; the command's sizes are ignored for axes of zero extent.
@@ -97,6 +101,15 @@ export default function ShapeSection() {
         </div>
 
         <NumberInput
+          id="shape-corner-radius"
+          label="Corner radius"
+          value={radius}
+          exact
+          validate={validateCornerRadius}
+          onCommit={(n) => store.dispatch(setShapeCornerRadius(store.getState().selection, n))}
+        />
+
+        <NumberInput
           id="shape-stroke-width"
           step={0.5}
           label="Stroke width"
@@ -120,7 +133,7 @@ export default function ShapeSection() {
         />
 
         <Select
-          label="Corner"
+          label="Stroke join"
           items={JOINS}
           value={join.kind === 'same' ? join.value : null}
           placeholder="Mixed"

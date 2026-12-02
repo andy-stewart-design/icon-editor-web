@@ -5,6 +5,7 @@ import {
 } from '../test-fixtures/artboard-workspace'
 import { describe, expect, it } from 'vitest'
 import { makeLine, makeRect } from '../geometry/shapes'
+import { evaluateRoundedSubpath } from '../geometry/rounded-path'
 import { selectionBounds } from '../geometry/bounds'
 import { type PathShape } from '../model'
 import { validateArtboardSize } from '../validation'
@@ -42,10 +43,13 @@ const anchors = (s: PathShape) => s.subpaths.flatMap((sp) => sp.nodes.map((n) =>
 describe('artboard resize (AC27, AC28)', () => {
   it('stay in place changes only the size and keeps coordinates (AC27)', () => {
     const l = line([2, 2], [22, 22])
+    l.defaultCornerRadius = 6
+    l.subpaths[0].nodes[0].cornerRadius = 3
     const { store } = setup([l])
     store.dispatch(resizeArtboard(32, 'keep'))
     const doc = store.getState().doc
     expect(doc.boards[0].size).toBe(32)
+    expect(doc.boards[0].shapes[0]).toEqual(l)
     expect(anchors(doc.boards[0].shapes[0])).toEqual([
       { x: 2, y: 2 },
       { x: 22, y: 22 },
@@ -56,6 +60,8 @@ describe('artboard resize (AC27, AC28)', () => {
   it('scale multiplies coordinates, keeps stroke widths, and one undo restores the original (AC28)', () => {
     const l = line([2, 2], [22, 22])
     l.style = { strokeWidth: 3 }
+    l.defaultCornerRadius = 6
+    l.subpaths[0].nodes[0].cornerRadius = 3
     const { store } = setup([l])
     const doc0 = store.getState().doc
     expect(doc0.boards[0].size).toBe(24)
@@ -63,6 +69,8 @@ describe('artboard resize (AC27, AC28)', () => {
     const doc = store.getState().doc
     expect(doc.boards[0].size).toBe(32)
     const [out] = doc.boards[0].shapes
+    expect(out.defaultCornerRadius).toBe(8)
+    expect(out.subpaths[0].nodes[0].cornerRadius).toBe(4)
     const [a, b] = anchors(out)
     expect(a.x).toBeCloseTo(2.6667, 3)
     expect(a.y).toBeCloseTo(2.6667, 3)
@@ -209,4 +217,29 @@ it('rejects invalid size text and invalid direct resize commands without changin
   }
   expect(store.getState().doc).toBe(artboardWorkspace)
   expect(store.canUndo()).toBe(false)
+})
+
+it('sidebar bounds keep both radius requests while the fit clamps and recovers', () => {
+  const r = rect(0, 0, 4, 4)
+  r.defaultCornerRadius = 2
+  r.subpaths[0].nodes[0].cornerRadius = 1
+  const { store, select } = setup([r])
+  select(r.id)
+  const resize = (w: number, h: number) => {
+    store.dispatch(setSelectionBounds(store.getState().selection, 0, 0, w, h))
+    const [out] = store.getState().doc.boards[0].shapes
+    const bounds = selectionBounds([out])!
+    expect(bounds.w).toBeCloseTo(w)
+    expect(bounds.h).toBeCloseTo(h)
+    expect(out.defaultCornerRadius).toBe(2)
+    expect(out.subpaths[0].nodes[0].cornerRadius).toBe(1)
+    return evaluateRoundedSubpath(out.subpaths[0], out.defaultCornerRadius).corners.map(
+      (c) => c.fittedRadius,
+    )
+  }
+  expect(resize(8, 8)).toEqual([1, 2, 2, 2])
+  const cramped = resize(1, 8)
+  expect(cramped[0]).toBeLessThan(1)
+  expect(cramped[1]).toBeLessThan(2)
+  expect(resize(32, 8)).toEqual([1, 2, 2, 2])
 })

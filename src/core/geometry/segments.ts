@@ -51,3 +51,21 @@ export function sampleSegment(seg: Segment, n: number): Pt[] {
     return { x: p.x, y: p.y }
   })
 }
+
+// Invert smoothstep: a straight source cubic has controls [a, a, b, b],
+// so its Bezier t is not the affine distance fraction along the line.
+export function straightSourceT(fraction: number): number {
+  if (fraction <= 0) return 0
+  if (fraction >= 1) return 1
+  const f = Math.min(fraction, 1 - fraction)
+  // The root is <= sqrt(f) on [0, 0.5]. This also brackets very short trims.
+  let lo = 0
+  let hi = Math.min(0.5, Math.sqrt(f))
+  for (let i = 0; i < 53; i++) {
+    const mid = (lo + hi) / 2
+    if (mid * mid * (3 - 2 * mid) < f) lo = mid
+    else hi = mid
+  }
+  const t = (lo + hi) / 2
+  return fraction > 0.5 ? 1 - t : t
+}

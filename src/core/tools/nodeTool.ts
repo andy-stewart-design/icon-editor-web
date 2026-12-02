@@ -2,8 +2,8 @@ import { activeContent } from '../store'
 import { insertNode, moveNodesRecipe, selectedNodes, setNodeHandleRecipe } from '../commands/nodes'
 import type { Recipe } from '../commands'
 import type { Rect } from '../geometry/bounds'
-import { nearestSegment } from '../geometry/nodes'
-import { segmentBetween, segmentsOf } from '../geometry/segments'
+import { nearestVisiblePiece } from '../geometry/hit'
+import { evaluateRoundedSubpath, retainedSegment } from '../geometry/rounded-path'
 import { resolveSegment, type NodeRef, type SegmentRef, type Selection } from '../history'
 import type { BoardContent, PathNode, PathShape, Pt } from '../model'
 import type { EditorState } from '../store'
@@ -80,42 +80,32 @@ export function hitNode(doc: BoardContent, sel: Selection, pt: Pt, zoom: number)
   if (handle) return handle.hit
   if (anchor) return anchor.hit
 
-  let best: {
-    shape: PathShape
-    subpathIndex: number
-    segIndex: number
-    t: number
-    point: Pt
-    d: number
-  } | null = null
+  let best: { shape: PathShape; hit: NonNullable<ReturnType<typeof nearestVisiblePiece>> } | null =
+    null
   for (const shape of shapes) {
-    const near = nearestSegment(shape, pt)
+    const near = nearestVisiblePiece(shape, pt)
     if (!near) continue
     const reach = tol + (shape.style.strokeWidth ?? doc.strokeWidth) / 2
-    if (near.distance > reach || (best && near.distance >= best.d)) continue
-    best = {
-      shape,
-      subpathIndex: near.subpathIndex,
-      segIndex: near.segIndex,
-      t: near.t,
-      point: near.point,
-      d: near.distance,
-    }
+    if (near.distance > reach || (best && near.distance >= best.hit.distance)) continue
+    best = { shape, hit: near }
   }
   if (!best) return null
-  const sp = best.shape.subpaths[best.subpathIndex]
-  const n = sp.nodes.length
-  const seg = segmentBetween(
-    best.segIndex,
-    sp.nodes[best.segIndex],
-    sp.nodes[(best.segIndex + 1) % n],
-  )
+  const { shape, hit } = best
+  const sp = shape.subpaths[hit.subpathIndex]
+  if (hit.kind === 'arc') {
+    const nodeId = hit.piece.cornerId
+    const corner = sp.nodes.find((node) => node.id === nodeId)
+    return corner
+      ? { kind: 'anchor', ref: { shapeId: shape.id, subpathId: sp.id, nodeId }, p: corner.p }
+      : null
+  }
+  const seg = retainedSegment(hit.piece)
   return {
     kind: 'segment',
-    ref: { shapeId: best.shape.id, subpathId: sp.id, fromId: seg.from.id, toId: seg.to.id },
-    segIndex: best.segIndex,
-    t: best.t,
-    point: best.point,
+    ref: { shapeId: shape.id, subpathId: sp.id, fromId: seg.from.id, toId: seg.to.id },
+    segIndex: hit.segIndex,
+    t: hit.t,
+    point: hit.point,
     curve: { from: seg.from.p, c1: seg.c1, c2: seg.c2, to: seg.to.p },
   }
 }
@@ -145,14 +135,26 @@ function rectBetween(a: Pt, b: Pt): Rect {
 }
 
 // Neutral outline of every segment of the selected shapes. The Select tool draws it too, so it lives apart from the node
-// display. Segments come from segmentsOf, the same source nearestSegment uses for hit testing, so outlines match hit targets.
+// display. Use the same evaluated pieces as hit testing.
 export function selectionOutline(doc: BoardContent, sel: Selection): OverlayPrimitive[] {
   const out: OverlayPrimitive[] = []
   for (const shape of doc.shapes) {
     if (!sel.shapeIds.includes(shape.id)) continue
     for (const sp of shape.subpaths) {
-      for (const seg of segmentsOf(sp))
+      for (const piece of evaluateRoundedSubpath(sp, shape.defaultCornerRadius).pieces) {
+        if (piece.kind === 'arc') {
+          out.push({
+            kind: 'arcOutline',
+            from: piece.start,
+            to: piece.end,
+            radius: piece.radius,
+            sweep: piece.sweep,
+          })
+          continue
+        }
+        const seg = retainedSegment(piece)
         out.push({ kind: 'segmentOutline', from: seg.from.p, c1: seg.c1, c2: seg.c2, to: seg.to.p })
+      }
     }
   }
   return out
@@ -163,7 +165,13 @@ export function selectionOutline(doc: BoardContent, sel: Selection): OverlayPrim
 // selected nodes, as handle lines. Outlines come first so anchors and handles draw over them.
 export function nodeOverlay(doc: BoardContent, sel: Selection): OverlayPrimitive[] {
   const out: OverlayPrimitive[] = [...selectionOutline(doc, sel)]
-  const picked = sel.segment && resolveSegment(doc, sel.segment)?.segment
+  const resolved = sel.segment && resolveSegment(doc, sel.segment)
+  const piece =
+    resolved &&
+    evaluateRoundedSubpath(resolved.subpath, resolved.shape.defaultCornerRadius).pieces.find(
+      (piece) => piece.kind === 'retained' && piece.source.index === resolved.segment.index,
+    )
+  const picked = piece?.kind === 'retained' && retainedSegment(piece)
   if (picked)
     out.push({
       kind: 'segmentSelected',

@@ -1,3 +1,5 @@
+import { captureClipboard, pasteClipboard } from './clipboard'
+import { setShapeCornerRadius, shapeCornerRadiusState } from './style'
 import { contentOfFirstBoard, workspaceWithShapes } from '../test-fixtures/artboard-workspace'
 import { describe, expect, it } from 'vitest'
 import { makeLine, makeRect } from '../geometry/shapes'
@@ -122,4 +124,67 @@ describe('arrange commands', () => {
     store.undo()
     expect(store.getState().doc.boards[0].shapes.map((s) => s.id)).toEqual([a.id, b.id])
   })
+})
+
+it('edits mixed stored shape defaults independently of node overrides', () => {
+  const a = rect(0, 0, 4, 4)
+  const b = { ...rect(10, 0, 4, 4), defaultCornerRadius: 0 }
+  a.subpaths[0].nodes[0].cornerRadius = 0
+  b.subpaths[0].nodes[0].cornerRadius = 2
+  const { store, select } = setup([a, b])
+  select(a.id, b.id)
+  const sel = store.getState().selection
+  const panel = () => shapeCornerRadiusState(contentOfFirstBoard(store.getState().doc), sel)
+  expect(panel()).toBe(0)
+  store.dispatch(setShapeCornerRadius(sel, 0))
+  expect(store.getState().history.past).toHaveLength(0)
+  expect(store.getState().doc.boards[0].shapes.map((s) => s.defaultCornerRadius)).toEqual([
+    undefined,
+    0,
+  ])
+  store.dispatch(setShapeCornerRadius({ shapeIds: [a.id], nodes: [] }, 1))
+  expect(panel()).toBe('mixed')
+  for (const radius of [-1, NaN, Infinity, 3, 3]) store.dispatch(setShapeCornerRadius(sel, radius))
+  expect(store.getState().history.past).toHaveLength(2)
+  expect(panel()).toBe(3)
+  store.dispatch(setShapeCornerRadius(sel, 0))
+  store.dispatch(setShapeCornerRadius(sel, 0))
+  expect(store.getState().history.past).toHaveLength(3)
+  expect(panel()).toBe(0)
+  expect(store.getState().doc.boards[0].shapes.map((s) => s.subpaths)).toEqual([
+    a.subpaths,
+    b.subpaths,
+  ])
+  store.undo()
+  expect(panel()).toBe(3)
+  store.undo()
+  expect(panel()).toBe('mixed')
+  store.redo()
+  expect(panel()).toBe(3)
+})
+
+it('preserves inherited and explicit requests when duplicating or pasting a shape or copied contour', () => {
+  const shape = { ...rect(0, 0, 8, 8), defaultCornerRadius: 2 }
+  const [sp] = shape.subpaths
+  sp.nodes[0].cornerRadius = 0
+  const { store, select } = setup([shape])
+  select(shape.id)
+  const selection = store.getState().selection
+  const doc = contentOfFirstBoard(store.getState().doc)
+  store.dispatch(duplicateSelection(doc, selection))
+  for (const nodeSelect of [false, true]) {
+    const nodes = sp.nodes.map((node) => ({ shapeId: shape.id, subpathId: sp.id, nodeId: node.id }))
+    const { payload } = captureClipboard(doc, { ...selection, nodes }, nodeSelect, false)!
+    store.dispatch(
+      pasteClipboard(doc, { shapeIds: [], nodes: [] }, nodeSelect, payload, { x: 15, y: 15 })!,
+    )
+  }
+  const copies = store.getState().doc.boards[0].shapes.slice(1)
+  expect(copies).toHaveLength(3)
+  for (const copy of copies) {
+    expect(copy.id).not.toBe(shape.id)
+    expect(copy.defaultCornerRadius).toBe(2)
+    expect(copy.subpaths[0].nodes[0].cornerRadius).toBe(0)
+    expect(copy.subpaths[0].nodes[1]).not.toHaveProperty('cornerRadius')
+  }
 })

@@ -1,12 +1,12 @@
+import { segmentBetween } from '../geometry/segments'
+import { evaluateRoundedSubpath, retainedSegment } from '../geometry/rounded-path'
 import { formatNumber } from './format'
-import type { PathNode, Pt, Shape, StrokeDefaults, Subpath } from '../model'
+import type { Pt, Shape, StrokeDefaults, Subpath } from '../model'
 
 // One square board, with paths in paint order and coordinates local to the board.
 export type SvgInput = StrokeDefaults & { size: number; shapes: readonly Shape[] }
 
 type Attr = [string, string]
-
-const pt = (p: Pt): string => `${formatNumber(p.x)} ${formatNumber(p.y)}`
 
 // Only numbers and validated enum values reach attributes, but escape anyway so the output is always well-formed.
 const escapeAttr = (v: string): string =>
@@ -25,35 +25,40 @@ export function presentationAttributes(defaults: StrokeDefaults): Attr[] {
   ]
 }
 
-// Straight when both facing handles are absent; otherwise cubic, with a missing handle at its anchor.
-function segment(from: PathNode, to: PathNode): string {
-  if (from.hOut === undefined && to.hIn === undefined) return `L${pt(to.p)}`
-  const c1 = from.hOut ?? from.p
-  const c2 = to.hIn ?? to.p
-  return `C${pt(c1)} ${pt(c2)} ${pt(to.p)}`
-}
-
-function subpathData(sp: Subpath): string {
-  const { nodes } = sp
-  if (nodes.length === 0) return ''
-  let d = `M${pt(nodes[0].p)}`
-  for (let i = 0; i + 1 < nodes.length; i++) d += segment(nodes[i], nodes[i + 1])
-  if (sp.closed) {
-    const last = nodes[nodes.length - 1]
-    const first = nodes[0]
-    // A straight closing segment is implied by Z; a curved one is drawn back to the first anchor first.
-    const straight = last.hOut === undefined && first.hIn === undefined
-    d += (straight ? '' : segment(last, first)) + 'Z'
+function subpathData(sp: Subpath, defaultCornerRadius?: number): string {
+  const { start, pieces, closed } = evaluateRoundedSubpath(sp, defaultCornerRadius)
+  if (!start) return ''
+  // Keep the evaluated contour intact, without changing legacy path bytes.
+  const number = pieces.some((piece) => piece.kind === 'arc') ? String : formatNumber
+  const pt = (p: Pt) => `${number(p.x)} ${number(p.y)}`
+  let d = `M${pt(start)}`
+  if (pieces.length === 0 && closed) {
+    // Preserve the old closed single-node output, including any handles.
+    const [node] = sp.nodes
+    const seg = segmentBetween(0, node, node)
+    if (!seg.straight) d += `C${pt(seg.c1)} ${pt(seg.c2)} ${pt(seg.to.p)}`
   }
+  for (const [i, piece] of pieces.entries()) {
+    if (piece.kind === 'arc') {
+      const r = number(piece.radius)
+      d += `A${r} ${r} 0 0 ${piece.sweep > 0 ? 1 : 0} ${pt(piece.end)}`
+      continue
+    }
+    const seg = retainedSegment(piece)
+    if (!seg.straight) d += `C${pt(seg.c1)} ${pt(seg.c2)} ${pt(seg.to.p)}`
+    // A final straight piece back to the start is implied by Z.
+    else if (!closed || i !== pieces.length - 1) d += `L${pt(seg.to.p)}`
+  }
+  if (closed) d += 'Z'
   return d
 }
 
-export function pathData(subpaths: Subpath[]): string {
-  return subpaths.map(subpathData).join('')
+export function pathData(subpaths: Subpath[], defaultCornerRadius?: number): string {
+  return subpaths.map((sp) => subpathData(sp, defaultCornerRadius)).join('')
 }
 
 export function shapeAttributes(shape: Shape): Attr[] {
-  const attrs: Attr[] = [['d', pathData(shape.subpaths)]]
+  const attrs: Attr[] = [['d', pathData(shape.subpaths, shape.defaultCornerRadius)]]
   const { strokeWidth, linecap, linejoin } = shape.style
   if (strokeWidth !== undefined) attrs.push(['stroke-width', formatNumber(strokeWidth)])
   if (linecap !== undefined) attrs.push(['stroke-linecap', linecap])

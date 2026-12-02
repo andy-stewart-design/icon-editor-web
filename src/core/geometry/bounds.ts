@@ -1,5 +1,6 @@
+import { arcContainsDirection, evaluateRoundedSubpath, retainedSegment } from './rounded-path'
 import type { PathShape, Pt, Subpath } from '../model'
-import { segmentsOf, toBezier, type Segment } from './segments'
+import { toBezier, type Segment } from './segments'
 
 // Axis-aligned box in document units. w and h are non-negative.
 export type Rect = { x: number; y: number; w: number; h: number }
@@ -30,11 +31,33 @@ export function segmentBounds(seg: Segment): Rect {
   return fromCorners(box.x.min, box.y.min, box.x.max, box.y.max)
 }
 
-// Anchors are included so a single-node subpath still has bounds.
-export function subpathBounds(sp: Subpath): Rect | null {
-  let r: Rect | null = null
-  for (const n of sp.nodes) r = unionRect(r, pointRect(n.p))
-  for (const seg of segmentsOf(sp)) r = unionRect(r, segmentBounds(seg))
+// A lone node still has bounds, but clipped source anchors do not.
+export function subpathBounds(sp: Subpath, defaultCornerRadius?: number): Rect | null {
+  const { start, pieces } = evaluateRoundedSubpath(sp, defaultCornerRadius)
+  let r = start ? pointRect(start) : null
+  for (const piece of pieces) {
+    if (piece.kind === 'retained') {
+      r = unionRect(r, segmentBounds(retainedSegment(piece)))
+    } else {
+      r = unionRect(unionRect(r, pointRect(piece.start)), pointRect(piece.end))
+      for (const [x, y] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
+        if (arcContainsDirection(piece, x, y)) {
+          r = unionRect(
+            r,
+            pointRect({
+              x: piece.center.x + x * piece.radius,
+              y: piece.center.y + y * piece.radius,
+            }),
+          )
+        }
+      }
+    }
+  }
   return r
 }
 
@@ -45,6 +68,7 @@ export function shapeBounds(shape: PathShape): Rect | null {
 // Bounds of the geometry only, never including stroke width. Null when nothing has geometry.
 export function selectionBounds(shapes: PathShape[]): Rect | null {
   let r: Rect | null = null
-  for (const shape of shapes) for (const sp of shape.subpaths) r = unionRect(r, subpathBounds(sp))
+  for (const shape of shapes)
+    for (const sp of shape.subpaths) r = unionRect(r, subpathBounds(sp, shape.defaultCornerRadius))
   return r
 }

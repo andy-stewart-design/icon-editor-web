@@ -3,7 +3,7 @@ import { selectionBounds, type Rect } from '../geometry/bounds'
 import { scaleAbout, translate } from '../geometry/transform'
 import type { Selection } from '../history'
 import type { BoardContent, Linecap, Linejoin, PathShape, Style } from '../model'
-import { isValidBoundsCoord, isValidBoundsSize } from '../validation'
+import { isValidBoundsCoord, isValidBoundsSize, isValidCornerRadius } from '../validation'
 
 // Per-shape style overrides. Each field is either absent (inherit the doc default) or set on the shape.
 export type StyleField = 'strokeWidth' | 'linecap' | 'linejoin'
@@ -75,6 +75,28 @@ export type FieldState<V> =
 function selectedShapes(doc: BoardContent, sel: Selection): PathShape[] {
   const ids = new Set(sel.shapeIds)
   return doc.shapes.filter((s) => ids.has(s.id))
+}
+
+export function shapeCornerRadiusState(doc: BoardContent, sel: Selection) {
+  const shapes = selectedShapes(doc, sel)
+  const first = shapes[0]?.defaultCornerRadius ?? 0
+  return shapes.some((s) => (s.defaultCornerRadius ?? 0) !== first) ? ('mixed' as const) : first
+}
+
+export function setShapeCornerRadius(sel: Selection, radius: number): Command {
+  const ids = new Set(sel.shapeIds)
+  return {
+    label: 'Set shape corner radius',
+    recipe: (doc) => {
+      if (!isValidCornerRadius(radius)) return
+      for (const shape of doc.shapes) {
+        if (!ids.has(shape.id) || (shape.defaultCornerRadius ?? 0) === radius) continue
+        if (radius === 0) delete shape.defaultCornerRadius
+        else shape.defaultCornerRadius = radius
+      }
+    },
+    selectionAfter: sel,
+  }
 }
 
 // The effective value falls back to the doc default when a shape has no override.

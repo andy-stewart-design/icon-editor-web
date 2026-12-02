@@ -1,53 +1,35 @@
 import { describe, expect, it } from 'vitest'
 import type { PathShape, Pt } from '../model'
+import { evaluateRoundedSubpath } from './rounded-path'
 import { sampleSegment, segmentsOf } from './segments'
 import { constrainAngle45, makeEllipse, makeRect } from './shapes'
 
 const subpath = (s: PathShape) => s.subpaths[0]
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y)
 
-describe('makeRect (AC14, AC15)', () => {
-  it('radius 2 on 10x6 gives 8 nodes: 4 straight edges and 4 radius-2 quarter arcs', () => {
-    const shape = makeRect(0, 0, 10, 6, 2)
-    if (!shape) throw new Error('expected a shape')
-    const { nodes, closed } = subpath(shape)
-    expect(closed).toBe(true)
-    expect(nodes).toHaveLength(8)
-
-    const segs = segmentsOf(subpath(shape))
-    expect(segs.filter((s) => s.straight)).toHaveLength(4)
-    const centres: Pt[] = [
-      { x: 2, y: 2 },
-      { x: 8, y: 2 },
-      { x: 8, y: 4 },
-      { x: 2, y: 4 },
-    ]
-    for (const seg of segs.filter((s) => !s.straight)) {
-      const c = centres.find(
-        (k) => Math.abs(dist(seg.from.p, k) - 2) < 1e-9 && Math.abs(dist(seg.to.p, k) - 2) < 1e-9,
-      )
-      if (!c) throw new Error('arc has no matching centre')
-      for (const p of sampleSegment(seg, 64)) {
-        expect(Math.abs(dist(p, c) - 2)).toBeLessThan(0.002)
-      }
-    }
-  })
-
-  it('radius 5 on 10x6 clamps to 3 and leaves no zero-length segments', () => {
+describe('makeRect (AC7)', () => {
+  it('keeps four source anchors and fits oversized requests in the evaluated outline', () => {
     const shape = makeRect(0, 0, 10, 6, 5)
     if (!shape) throw new Error('expected a shape')
-    const { nodes } = subpath(shape)
-    expect(nodes.map((n) => [n.p.x, n.p.y])).toEqual([
-      [3, 0],
-      [7, 0],
-      [10, 3],
-      [7, 6],
-      [3, 6],
-      [0, 3],
-    ])
-    for (const seg of segmentsOf(subpath(shape))) {
-      expect(dist(seg.from.p, seg.to.p)).toBeGreaterThan(0)
+    const sp = subpath(shape)
+    expect(sp.closed).toBe(true)
+    expect(sp.nodes).toEqual(
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 6 },
+        { x: 0, y: 6 },
+      ].map((p) => ({ id: expect.any(String), p, mode: 'corner', cornerRadius: 5 })),
+    )
+    const evaluated = evaluateRoundedSubpath(sp)
+    const arcs = evaluated.pieces.filter((piece) => piece.kind === 'arc')
+    expect(arcs).toHaveLength(4)
+    for (const arc of arcs) {
+      expect(arc.radius).toBeCloseTo(3)
+      expect(arc.sweep).toBeCloseTo(Math.PI / 2)
     }
+    expect(evaluated.start?.x).toBeCloseTo(3)
+    expect(evaluated.start?.y).toBe(0)
   })
 })
 

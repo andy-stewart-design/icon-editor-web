@@ -6,11 +6,13 @@ import IconUndo from '../icons/undo'
 interface Props {
   id: string
   label: string
-  // 'mixed' shows an empty field with a Mixed placeholder. undefined means no value (empty, disabled in practice).
+  // 'mixed' shows an empty field with a Mixed placeholder. undefined means no value.
   value: number | 'mixed' | undefined
   validate: (text: string) => FieldParse
   onCommit: (value: number) => void
   disabled?: boolean
+  commitUnchanged?: boolean // A typed value can establish an override even when it already shows.
+  exact?: boolean // Display the stored value without rounding.
   step?: number // Arrow Up/Down change per press; Shift is 10×, Alt is 0.1×. Default 1.
   overridden?: boolean
   onReset?: () => void
@@ -22,8 +24,7 @@ function formatNumber(n: number): string {
 }
 
 // Text input (not type=number, so "abc" can be typed and rejected). `draft` is null while the field shows the
-// stored value. Typing starts a draft. Enter or blur commits it. Invalid text and unchanged values never reach
-// onCommit, so they create no history entry.
+// stored value. Typing starts a draft. Enter or blur commits it. Invalid text is always rejected.
 export default function NumberInput({
   id,
   label,
@@ -31,11 +32,13 @@ export default function NumberInput({
   validate,
   onCommit,
   disabled,
+  exact,
+  commitUnchanged,
   step = 1,
   overridden,
   onReset,
 }: Props) {
-  const shown = typeof value === 'number' ? formatNumber(value) : ''
+  const shown = typeof value === 'number' ? (exact ? String(value) : formatNumber(value)) : ''
   const [draft, setDraft] = useState<string | null>(null)
   // Mirrors `draft` so a blur right after Enter sees the cleared draft rather than a stale render.
   const latest = useRef<string | null>(null)
@@ -51,7 +54,7 @@ export default function NumberInput({
     setDraftText(null)
     const parsed = validate(text)
     if (!parsed.ok) return // revert: the field shows the stored value again
-    if (typeof value === 'number' && parsed.value === value) return
+    if (!commitUnchanged && parsed.value === value) return
     onCommit(parsed.value)
   }
 
@@ -80,14 +83,23 @@ export default function NumberInput({
 
   return (
     <div className={s.field}>
-      <label htmlFor={id} className={s.label}>
-        {label}
+      <div className={s.label}>
+        <label htmlFor={id}>{label}</label>
         {overridden && onReset && (
-          <button className={s.reset} onClick={onReset}>
+          <button
+            type="button"
+            className={s.reset}
+            aria-label={`Reset ${label.toLowerCase()}`}
+            onPointerDown={(e) => {
+              // Clicking Reset must not first commit an in-progress draft on blur.
+              if (e.button === 0) setDraftText(null)
+            }}
+            onClick={onReset}
+          >
             <IconUndo size={12} strokeWidth={1.5} />
           </button>
         )}
-      </label>
+      </div>
       <input
         id={id}
         type="text"
@@ -98,6 +110,7 @@ export default function NumberInput({
         value={draft ?? shown}
         placeholder={value === 'mixed' ? 'Mixed' : undefined}
         disabled={disabled}
+        onInput={commitUnchanged ? (e) => setDraftText(e.currentTarget.value) : undefined}
         onChange={(e) => setDraftText(e.target.value)}
         onKeyDown={onKeyDown}
         onBlur={commit}

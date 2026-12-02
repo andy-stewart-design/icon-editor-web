@@ -1,4 +1,4 @@
-import { nearestSegment } from '../geometry/nodes'
+import { nearestVisiblePiece } from '../geometry/hit'
 import type { PathNode, PathShape, Pt, Subpath } from '../model'
 import { HIT_TOLERANCE_PX } from './selectTool'
 
@@ -48,10 +48,10 @@ export function idlePenTarget(shape: PathShape, pt: Pt, zoom: number, strokeWidt
     )
   )
     return { kind: 'blocked' } as const
-  const hit = nearestSegment(shape, pt)
+  const hit = nearestVisiblePiece(shape, pt)
   if (!hit || hit.distance > tolerance + (shape.style.strokeWidth ?? strokeWidth) / 2)
     return { kind: 'empty' } as const
-  if (!(hit.t > 0 && hit.t < 1)) return { kind: 'blocked' } as const
+  if (hit.kind === 'arc' || !(hit.t > 0 && hit.t < 1)) return { kind: 'blocked' } as const
   return { kind: 'insert', hit } as const
 }
 

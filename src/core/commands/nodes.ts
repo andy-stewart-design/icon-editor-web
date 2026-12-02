@@ -10,6 +10,8 @@ import {
   retractHandles,
   setNodeMode,
 } from '../geometry/nodes'
+import { classifyCorner, resolveCornerRadius } from '../geometry/rounded-path'
+import { isValidCornerRadius } from '../validation'
 import { resolveSegment, withoutSegment, type NodeRef, type Selection } from '../history'
 import type { BoardContent, PathNode, PathShape, Pt, Subpath } from '../model'
 
@@ -30,6 +32,9 @@ export type NodePanelState = {
   x: number | 'mixed'
   y: number | 'mixed'
   mode: NodePanelMode | 'mixed'
+  hasCornerRadiusOverride: boolean
+  cornerRadius: number | 'mixed' | undefined
+  hasUnsupportedCurve: boolean
 }
 
 const EPS = 1e-6
@@ -41,6 +46,7 @@ export function plainNode(n: PathNode): PathNode {
   const out: PathNode = { id: n.id, p: plainPt(n.p), mode: n.mode }
   if (n.hIn) out.hIn = plainPt(n.hIn)
   if (n.hOut) out.hOut = plainPt(n.hOut)
+  if (n.cornerRadius !== undefined) out.cornerRadius = n.cornerRadius
   return out
 }
 
@@ -136,6 +142,45 @@ export function setNodePosition(sel: Selection, pos: { x?: number; y?: number })
     recipe: editSubpaths(sel.nodes, (sp, ids) =>
       moveNodesWith(sp, ids, (n) => ({ x: pos.x ?? n.p.x, y: pos.y ?? n.p.y })),
     ),
+    selectionAfter: sel,
+  }
+}
+
+// Edit only eligible nodes, evaluating the recipe's current source geometry.
+function editCornerRadius(refs: readonly NodeRef[], radius: number | undefined): Recipe {
+  return editSubpaths(refs, (sp, ids) => ({
+    ...sp,
+    nodes: sp.nodes.map((node, index) => {
+      if (
+        !ids.has(node.id) ||
+        node.cornerRadius === radius ||
+        classifyCorner(sp, index) !== 'line-line'
+      )
+        return node
+      const next = { ...node }
+      if (radius === undefined) delete next.cornerRadius
+      else next.cornerRadius = radius
+      return next
+    }),
+  }))
+}
+
+export function setCornerRadiusRecipe(refs: readonly NodeRef[], radius: number): Recipe {
+  return isValidCornerRadius(radius) ? editCornerRadius(refs, radius) : () => {}
+}
+
+export function resetSelectedCornerRadius(sel: Selection): Command {
+  return {
+    label: 'Reset node corner radius',
+    recipe: editCornerRadius(sel.nodes, undefined),
+    selectionAfter: sel,
+  }
+}
+
+export function setSelectedCornerRadius(sel: Selection, radius: number): Command {
+  return {
+    label: 'Set corner radius',
+    recipe: setCornerRadiusRecipe(sel.nodes, radius),
     selectionAfter: sel,
   }
 }
@@ -313,8 +358,22 @@ export function nodePanelState(doc: BoardContent, sel: Selection): NodePanelStat
   const axis = (vals: number[]): number | 'mixed' =>
     vals.every((v) => Math.abs(v - vals[0]) < EPS) ? vals[0] : 'mixed'
   const modes = picked.map((r) => nodePanelMode(r.node))
+  const requests: number[] = []
+  let hasUnsupportedCurve = false
+  let hasCornerRadiusOverride = false
+  for (const { node, subpath, shape } of picked) {
+    const kind = classifyCorner(subpath, subpath.nodes.indexOf(node))
+    if (kind === 'line-line') {
+      requests.push(resolveCornerRadius(node, shape.defaultCornerRadius))
+      hasCornerRadiusOverride ||= node.cornerRadius !== undefined
+    }
+    if (kind === 'unsupported-curve') hasUnsupportedCurve = true
+  }
   return {
     count: picked.length,
+    hasCornerRadiusOverride,
+    cornerRadius: requests.some((r) => r !== requests[0]) ? 'mixed' : requests.at(0),
+    hasUnsupportedCurve,
     x: axis(picked.map((r) => r.node.p.x)),
     y: axis(picked.map((r) => r.node.p.y)),
     mode: modes.every((m) => m === modes[0]) ? modes[0] : 'mixed',

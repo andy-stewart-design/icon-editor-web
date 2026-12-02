@@ -7,8 +7,11 @@ import { createEditorStore } from '../store'
 import {
   cutSelectedSegment,
   deleteSelectedNodes,
+  insertNode,
   nodePanelState,
+  resetSelectedCornerRadius,
   setNodePosition,
+  setSelectedCornerRadius,
   setSelectedNodesMode,
 } from './nodes'
 
@@ -61,6 +64,84 @@ describe('node position (AC31)', () => {
   })
 })
 
+it('authors requests on eligible corners only, with one undo entry and no invalid or unchanged edits', () => {
+  const a = n({ x: 0, y: 0 }, { cornerRadius: 9 }) // endpoint
+  const b = n({ x: 10, y: 0 })
+  const c = n({ x: 10, y: 6 }, { cornerRadius: 2 })
+  const d = n({ x: 20, y: 6 })
+  const s = shape([a, b, c, d])
+  const doc = docWith([s])
+  const store = createEditorStore(doc)
+  const sel = { shapeIds: [s.id], nodes: [a, b, c].map((node) => refOf(s, node)) }
+
+  store.dispatch(setSelectedCornerRadius(sel, 15))
+  const after = store.getState().doc
+  expect(nodesOf(after, s).map((node) => node.cornerRadius)).toEqual([9, 15, 15, undefined])
+  for (const radius of [-1, NaN, Infinity, 15]) {
+    store.dispatch(setSelectedCornerRadius(sel, radius))
+    expect(store.getState().doc).toBe(after)
+  }
+  expect(store.getState().history.past).toHaveLength(1)
+  store.undo()
+  expect(nodesOf(store.getState().doc, s)).toEqual([a, b, c, d])
+  store.redo()
+  expect(nodesOf(store.getState().doc, s)).toEqual(nodesOf(after, s))
+})
+
+it('stores even matching inherited requests and resets eligible overrides only', () => {
+  const a = n({ x: 0, y: 0 }, { cornerRadius: 9 }) // ineligible endpoint
+  const b = n({ x: 10, y: 0 })
+  const c = n({ x: 10, y: 6 })
+  const d = n({ x: 20, y: 6 })
+  const s = { ...shape([a, b, c, d]), defaultCornerRadius: 2 }
+  const store = createEditorStore(docWith([s]))
+  const select = (...nodes: PathNode[]) => ({
+    shapeIds: [s.id],
+    nodes: nodes.map((node) => refOf(s, node)),
+  })
+  const all = select(a, b, c)
+  const panel = () => nodePanelState(contentOfFirstBoard(store.getState().doc), all)
+  expect(panel()).toMatchObject({ cornerRadius: 2, hasCornerRadiusOverride: false })
+  store.dispatch(setSelectedCornerRadius(select(b), 2))
+  expect(nodesOf(store.getState().doc, s)[1].cornerRadius).toBe(2)
+  expect(panel()).toMatchObject({ cornerRadius: 2, hasCornerRadiusOverride: true })
+  store.dispatch(setSelectedCornerRadius(select(c), 0))
+  expect(nodesOf(store.getState().doc, s)[2].cornerRadius).toBe(0)
+  expect(panel()?.cornerRadius).toBe('mixed')
+  store.dispatch(resetSelectedCornerRadius(all))
+  expect(nodesOf(store.getState().doc, s)).toEqual([a, b, c, d])
+  expect(panel()).toMatchObject({ cornerRadius: 2, hasCornerRadiusOverride: false })
+  store.dispatch(resetSelectedCornerRadius(all))
+  expect(store.getState().history.past).toHaveLength(3)
+  store.undo()
+  expect(panel()?.cornerRadius).toBe('mixed')
+  store.redo()
+  expect(panel()?.cornerRadius).toBe(2)
+})
+
+it('retains source requests on insertion without assigning one to the new node', () => {
+  const a = n({ x: 2, y: 2 }, { cornerRadius: 3 })
+  const b = n({ x: 10, y: 2 }, { cornerRadius: 0 })
+  const s = shape([a, b])
+  const doc = docWith([s])
+  const store = createEditorStore(doc)
+  const sel = { shapeIds: [s.id], nodes: [] }
+  store.dispatch(
+    insertNode(contentOfFirstBoard(doc), sel, {
+      shapeId: s.id,
+      subpathId: s.subpaths[0].id,
+      segIndex: 0,
+      t: 0.5,
+    }),
+  )
+  const out = nodesOf(store.getState().doc, s)
+  expect(out).toHaveLength(3)
+  expect(out[0]).toEqual(a)
+  expect(out[2]).toEqual(b)
+  expect(out[1]).not.toHaveProperty('cornerRadius')
+  expect([a.id, b.id]).not.toContain(out[1].id)
+})
+
 describe('node mode commands', () => {
   // A corner node with a bent handle, and a handle-less corner in the middle of an open path.
   const build = () => {
@@ -86,6 +167,25 @@ describe('node mode commands', () => {
       id: a.id,
       p: { x: 2, y: 4 },
       mode: 'corner',
+    })
+  })
+
+  it('keeps the radius when changing mode and retracting handles', () => {
+    const { s, a } = build()
+    a.cornerRadius = 2
+    const store = createEditorStore(docWith([s]))
+    const sel = { shapeIds: [s.id], nodes: [refOf(s, a)] }
+    store.dispatch(setSelectedNodesMode(sel, 'symmetric'))
+    expect(nodesOf(store.getState().doc, s)[0]).toMatchObject({
+      mode: 'symmetric',
+      cornerRadius: 2,
+    })
+    store.dispatch(setSelectedNodesMode(sel, 'straight'))
+    expect(nodesOf(store.getState().doc, s)[0]).toEqual({
+      id: a.id,
+      p: a.p,
+      mode: 'corner',
+      cornerRadius: 2,
     })
   })
 
@@ -154,7 +254,7 @@ describe('node panel state', () => {
     const doc = docWith([s])
     const sel = (...ns: PathNode[]) => ({ shapeIds: [s.id], nodes: ns.map((x) => refOf(s, x)) })
 
-    expect(nodePanelState(contentOfFirstBoard(doc), sel(straight))).toEqual({
+    expect(nodePanelState(contentOfFirstBoard(doc), sel(straight))).toMatchObject({
       count: 1,
       x: 1,
       y: 1,
@@ -164,13 +264,13 @@ describe('node panel state', () => {
     expect(nodePanelState(contentOfFirstBoard(doc), sel(free))?.mode).toBe('free')
     expect(nodePanelState(contentOfFirstBoard(doc), sel(smooth))?.mode).toBe('smooth')
     expect(nodePanelState(contentOfFirstBoard(doc), sel(sym))?.mode).toBe('symmetric')
-    expect(nodePanelState(contentOfFirstBoard(doc), sel(straight, free))).toEqual({
+    expect(nodePanelState(contentOfFirstBoard(doc), sel(straight, free))).toMatchObject({
       count: 2,
       x: 'mixed',
       y: 1,
       mode: 'mixed',
     })
-    expect(nodePanelState(contentOfFirstBoard(doc), sel(straight, zeroHandle))).toEqual({
+    expect(nodePanelState(contentOfFirstBoard(doc), sel(straight, zeroHandle))).toMatchObject({
       count: 2,
       x: 'mixed',
       y: 1,
@@ -203,6 +303,34 @@ describe('deleteSelectedNodes (AC22, R13)', () => {
     store.undo()
     expect(JSON.stringify(store.getState().doc)).toBe(before)
     expect(store.getState().history.past).toHaveLength(0)
+  })
+
+  it('keeps both runs in the original shape and retains the default and surviving overrides', () => {
+    const nodes = [
+      n({ x: 0, y: 0 }),
+      n({ x: 4, y: 0 }, { cornerRadius: 3 }),
+      n({ x: 4, y: 4 }),
+      n({ x: 8, y: 4 }, { cornerRadius: 0 }),
+      n({ x: 8, y: 8 }),
+    ]
+    const s = { ...shape(nodes), defaultCornerRadius: 5 }
+    const doc = docWith([s])
+    const store = createEditorStore(doc)
+    store.setSelection({ shapeIds: [s.id], nodes: [refOf(s, nodes[2])] })
+    store.dispatch(deleteSelectedNodes(store.getState().selection, 'break'))
+    const { doc: after, selection } = store.getState()
+    const { shapes } = after.boards[0]
+    expect(shapes).toHaveLength(1)
+    expect(shapes[0]).toMatchObject({ id: s.id, defaultCornerRadius: 5 })
+    const { subpaths } = shapes[0]
+    expect(subpaths).toHaveLength(2)
+    expect(subpaths[0]).toEqual({ id: s.subpaths[0].id, closed: false, nodes: nodes.slice(0, 2) })
+    expect(subpaths[1].id).not.toBe(s.subpaths[0].id)
+    expect(subpaths[1].closed).toBe(false)
+    expect(subpaths[1].nodes).toEqual(nodes.slice(3))
+    expect(selection).toEqual({ shapeIds: [s.id], nodes: [] })
+    store.undo()
+    expect(store.getState().doc).toBe(doc)
   })
 
   it("'join' keeps the path closed (Shift+Delete behaviour)", () => {

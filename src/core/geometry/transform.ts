@@ -1,15 +1,22 @@
 import type { BoardContent, PathNode, PathShape, Pt } from '../model'
 
-// Applies f to every anchor and handle. Absent handles stay absent. Node modes and style are kept.
-export function mapPoints(shape: PathShape, f: (p: Pt) => Pt): PathShape {
+// Applies f to every anchor and handle. Absent handles stay absent. Other data is kept
+// unless scaling the entire artboard.
+export function mapPoints(shape: PathShape, f: (p: Pt) => Pt, radiusScale = 1): PathShape {
+  // Keep requests finite even if multiplication overflows.
+  const scaleRadius = (radius: number) => Math.min(radius * radiusScale, Number.MAX_VALUE)
   const mapNode = (n: PathNode): PathNode => {
     const out: PathNode = { id: n.id, p: f(n.p), mode: n.mode }
     if (n.hIn) out.hIn = f(n.hIn)
     if (n.hOut) out.hOut = f(n.hOut)
+    if (n.cornerRadius !== undefined) out.cornerRadius = scaleRadius(n.cornerRadius)
     return out
   }
   return {
     ...shape,
+    ...(shape.defaultCornerRadius !== undefined && {
+      defaultCornerRadius: scaleRadius(shape.defaultCornerRadius),
+    }),
     subpaths: shape.subpaths.map((sp) => ({ ...sp, nodes: sp.nodes.map(mapNode) })),
   }
 }
@@ -47,17 +54,16 @@ export function flipV(shape: PathShape, axisY: number): PathShape {
 }
 
 // Artboard resize with "scale with artboard": coordinates scale by newSize / size about the origin.
-// Stroke widths and styles are untouched; the doc's stroke width is never scaled.
+// Radius requests scale by the same factor; stroke widths and styles are untouched.
 export function scaleDoc<T extends Pick<BoardContent, 'size' | 'shapes'>>(
   doc: T,
   newSize: number,
 ): T {
   if (newSize === doc.size) return doc
   const k = newSize / doc.size
-  const origin = { x: 0, y: 0 }
   return {
     ...doc,
     size: newSize,
-    shapes: doc.shapes.map((s) => scaleAbout(s, k, k, origin)),
+    shapes: doc.shapes.map((s) => mapPoints(s, (p) => ({ x: p.x * k, y: p.y * k }), k)),
   }
 }

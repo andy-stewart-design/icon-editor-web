@@ -1,5 +1,5 @@
 import { segmentBetween, type Segment } from './geometry/segments'
-import type { BoardContent, IconDoc, Subpath } from './model'
+import type { BoardContent, IconDoc, PathShape, Subpath } from './model'
 
 // Selection is UI state, not document data, so it lives beside history rather than inside the doc.
 export type NodeRef = { shapeId: string; subpathId: string; nodeId: string }
@@ -10,16 +10,15 @@ export type Selection = { shapeIds: string[]; nodes: NodeRef[]; segment?: Segmen
 export function resolveSegment(
   doc: Pick<BoardContent, 'shapes'>,
   ref: SegmentRef,
-): { subpath: Subpath; segment: Segment } | undefined {
-  const subpath = doc.shapes
-    .find((s) => s.id === ref.shapeId)
-    ?.subpaths.find((sp) => sp.id === ref.subpathId)
-  if (!subpath || subpath.nodes.length < 2) return
+): { shape: PathShape; subpath: Subpath; segment: Segment } | undefined {
+  const shape = doc.shapes.find((s) => s.id === ref.shapeId)
+  const subpath = shape?.subpaths.find((sp) => sp.id === ref.subpathId)
+  if (!shape || !subpath || subpath.nodes.length < 2) return
   const { nodes, closed } = subpath
   const i = nodes.findIndex((n) => n.id === ref.fromId)
   if (i < 0 || (!closed && i === nodes.length - 1)) return
   const to = nodes[(i + 1) % nodes.length]
-  if (to.id === ref.toId) return { subpath, segment: segmentBetween(i, nodes[i], to) }
+  if (to.id === ref.toId) return { shape, subpath, segment: segmentBetween(i, nodes[i], to) }
 }
 
 export function withoutSegment(sel: Selection): Selection {

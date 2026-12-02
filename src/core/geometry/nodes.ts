@@ -383,9 +383,12 @@ export function setNodeMode(subpath: Subpath, nodeId: string, mode: NodeMode): S
   return { ...subpath, nodes: out }
 }
 
-// Removes both handles (keys absent, not undefined). Mode and anchor are kept.
+// Removes both handles (keys absent, not undefined), keeping other source data.
 export function retractHandles(node: PathNode): PathNode {
-  return { id: node.id, p: node.p, mode: node.mode }
+  const out = { ...node }
+  delete out.hIn
+  delete out.hOut
+  return out
 }
 
 // Moves the anchor by the same delta as its handles, so handles follow it.
