@@ -18,10 +18,10 @@ This plan is an execution contract. Task checkboxes record work performed, not a
 
 ## Phase overview and delivery boundary
 
-| Phase | Outcome | Dependencies | Exit gate |
-| --- | --- | --- | --- |
-| 1 | The editor can apply authorized, revision-checked writes through normal commands. | Existing editor store and command layer | Focused safety/command tests and typecheck |
-| 2 | A real agent can connect, draw, review, and export through the browser UI. | Phase 1 exit | Build and existing regression suite; owner-assisted browser/MCP acceptance |
+| Phase | Outcome                                                                           | Dependencies                            | Exit gate                                                                  |
+| ----- | --------------------------------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------- |
+| 1     | The editor can apply authorized, revision-checked writes through normal commands. | Existing editor store and command layer | Focused safety/command tests and typecheck                                 |
+| 2     | A real agent can connect, draw, review, and export through the browser UI.        | Phase 1 exit                            | Build and existing regression suite; owner-assisted browser/MCP acceptance |
 
 Delivery boundary: one feature-complete PR. Steps are review increments, not separate releases. There is no saved-data migration. Ship the live tool catalog, connection teardown, and permission UI together.
 
@@ -200,15 +200,15 @@ Phase exit gate: After the walk-through, run `pnpm format`, `pnpm check`, `pnpm 
 
 ## Final acceptance
 
-| Spec acceptance ID | Owning step / gate | Verification and expected result | Evidence location |
-| --- | --- | --- | --- |
-| AC1 | 2.3 | Real pairing, tool discovery, read-only start, disconnect. | [2.3](evidence/step-2.3.md) |
-| AC2 | 1.2 + 2.3 | Final guard rejects revoked access; the live toggle is per-board and reset across sessions, independent of history. | [1.2](evidence/step-1.2.md), [2.3](evidence/step-2.3.md) |
-| AC3 | 1.2 + 2.3 | Independent editable variants, no focus theft, original unchanged, and revocable access on the copies. | [1.2](evidence/step-1.2.md), [2.3](evidence/step-2.3.md) |
-| AC4 | 2.1 + 2.3 | Committed, target-specific SVG and revision; real PNG at native and magnified sizes without editor overlays or UI side effects. | [2.1](evidence/step-2.1.md), [2.3](evidence/step-2.3.md) |
-| AC5 | 1.2 + 2.3 | Atomic target-safe edits and one undo entry; committed edits survive normal reload. | [1.2](evidence/step-1.2.md), [2.3](evidence/step-2.3.md) |
-| AC6 | 1.1 + 1.2 + 2.3 | Draft-aware busy signal and revision invalidation; actual drag and Pen interactions remain undisturbed. | [1.1](evidence/step-1.1.md), [1.2](evidence/step-1.2.md), [2.3](evidence/step-2.3.md) |
-| AC7 | 1.2 | Canceled-before-commit operations leave nothing behind; a committed edit remains after session loss and is undoable. | [1.2](evidence/step-1.2.md) |
+| Spec acceptance ID | Owning step / gate | Verification and expected result                                                                                                | Evidence location                                                                     |
+| ------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| AC1                | 2.3                | Real pairing, tool discovery, read-only start, disconnect.                                                                      | [2.3](evidence/step-2.3.md)                                                           |
+| AC2                | 1.2 + 2.3          | Final guard rejects revoked access; the live toggle is per-board and reset across sessions, independent of history.             | [1.2](evidence/step-1.2.md), [2.3](evidence/step-2.3.md)                              |
+| AC3                | 1.2 + 2.3          | Independent editable variants, no focus theft, original unchanged, and revocable access on the copies.                          | [1.2](evidence/step-1.2.md), [2.3](evidence/step-2.3.md)                              |
+| AC4                | 2.1 + 2.3          | Committed, target-specific SVG and revision; real PNG at native and magnified sizes without editor overlays or UI side effects. | [2.1](evidence/step-2.1.md), [2.3](evidence/step-2.3.md)                              |
+| AC5                | 1.2 + 2.3          | Atomic target-safe edits and one undo entry; committed edits survive normal reload.                                             | [1.2](evidence/step-1.2.md), [2.3](evidence/step-2.3.md)                              |
+| AC6                | 1.1 + 1.2 + 2.3    | Draft-aware busy signal and revision invalidation; actual drag and Pen interactions remain undisturbed.                         | [1.1](evidence/step-1.1.md), [1.2](evidence/step-1.2.md), [2.3](evidence/step-2.3.md) |
+| AC7                | 1.2                | Canceled-before-commit operations leave nothing behind; a committed edit remains after session loss and is undoable.            | [1.2](evidence/step-1.2.md)                                                           |
 
 ## Rollback and recovery
 
