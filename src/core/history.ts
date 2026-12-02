@@ -25,6 +25,9 @@ export function withoutSegment(sel: Selection): Selection {
   return sel.segment ? { shapeIds: sel.shapeIds, nodes: sel.nodes } : sel
 }
 
+export const hasArtworkSelection = ({ shapeIds, nodes, segment }: Selection) =>
+  shapeIds.length > 0 || nodes.length > 0 || segment !== undefined
+
 export const emptySelection: Selection = { shapeIds: [], nodes: [] }
 
 // Each entry is an immutable doc snapshot pair, so undo and redo are reference swaps.

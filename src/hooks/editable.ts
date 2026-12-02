@@ -15,3 +15,6 @@ export const isKeyboardWidget = (target: EventTarget | null) =>
   !!target.closest(
     '[data-editor-portal], [role="combobox"], [role="listbox"], [role="menu"], [role="menubar"], [role="tree"], [role="grid"], [role="tablist"], [role="radiogroup"]',
   )
+
+export const isArtboardLabel = (target: EventTarget | null) =>
+  target instanceof HTMLElement && !!target.closest('button[data-artboard-label]')

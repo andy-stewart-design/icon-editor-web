@@ -68,6 +68,7 @@ function setup() {
 
 it('owns the press and commits only the viewport, even after releasing Z', () => {
   const t = setup()
+  t.store.selectBoard(t.store.getState().activeBoardId)
   const before = t.store.getState()
   expect(t.key('keydown', 'z')).toBe(false)
   expect(t.pointer('pointerdown')).toBe(false)
@@ -122,6 +123,27 @@ it('does not reserve modified Z or take over a drawing or board drag; Space wins
   expect(t.canvas.dataset.pan).toBe('drag')
   expect(t.show).not.toHaveBeenCalled()
   t.pointer('pointerup')
+  t.dispose()
+})
+
+it('allows native Space on a label unless Space is used to pan', () => {
+  const t = setup()
+  const target = new HTMLElement()
+  Object.defineProperty(target, 'closest', {
+    value: (selector: string) => (selector === 'button[data-artboard-label]' ? target : null),
+  })
+  const space = (type: string) => {
+    const e = Object.assign(new Event(type, { cancelable: true }), { key: ' ', code: 'Space' })
+    Object.defineProperty(e, 'target', { value: target })
+    return t.win.dispatchEvent(e)
+  }
+  expect(space('keydown')).toBe(true)
+  expect(space('keyup')).toBe(true)
+  expect(space('keydown')).toBe(true)
+  expect(t.pointer('pointerdown')).toBe(false)
+  expect(t.canvas.dataset.pan).toBe('drag')
+  t.pointer('pointerup')
+  expect(space('keyup')).toBe(false)
   t.dispose()
 })
 

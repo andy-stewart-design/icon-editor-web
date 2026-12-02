@@ -2,6 +2,7 @@ import { produce } from 'immer'
 import {
   emptyHistory,
   emptySelection,
+  hasArtworkSelection,
   recordEntry,
   stepBack,
   stepForward,
@@ -43,9 +44,16 @@ export function createCommands(
   // Records one entry and notifies, unless the recipe left the doc reference unchanged.
   const record = (entry: HistoryEntry, endGesture = false): void => {
     const patch = endGesture ? { tx: null } : {}
-    const { history } = api.getState()
+    const { history, selectedBoardId } = api.getState()
+    const selection = {
+      selection: entry.selectionAfter,
+      selectedBoardId:
+        selectedBoardId === entry.boardAfterId && !hasArtworkSelection(entry.selectionAfter)
+          ? selectedBoardId
+          : null,
+    }
     if (entry.before === entry.after) {
-      api.setState({ ...patch, selection: entry.selectionAfter })
+      api.setState({ ...patch, ...selection })
       return
     }
     api.setState({
@@ -53,7 +61,7 @@ export function createCommands(
       doc: entry.after,
       committed: committed(entry.after),
       activeBoardId: entry.boardAfterId,
-      selection: entry.selectionAfter,
+      ...selection,
       history: recordEntry(history, entry),
     })
     notify(entry.after)
@@ -96,8 +104,11 @@ export function createCommands(
   const update = (recipe: Recipe): void => {
     const { tx } = api.getState()
     if (!tx) throw new Error('update() without an open transaction')
+    const doc = produce(tx.base, (draft) => recipe(artboardFor(draft, tx.boardId), draft))
+    const { selectedBoardId } = api.getState()
     api.setState({
-      doc: produce(tx.base, (draft) => recipe(artboardFor(draft, tx.boardId), draft)),
+      doc,
+      selectedBoardId: doc.boards.some(({ id }) => id === selectedBoardId) ? selectedBoardId : null,
     })
   }
 
@@ -128,6 +139,7 @@ export function createCommands(
       doc,
       committed: committed(doc, true),
       activeBoardId: doc.boards[0].id,
+      selectedBoardId: null,
       tx: null,
       history: emptyHistory,
       selection: emptySelection,
@@ -144,6 +156,7 @@ export function createCommands(
       doc: entry.before,
       committed: committed(entry.before),
       activeBoardId: entry.boardBeforeId,
+      selectedBoardId: null,
       selection: selectionFor(entry.selectionBefore, entry.before, entry.boardBeforeId),
       history: step.history,
     })
@@ -160,6 +173,7 @@ export function createCommands(
       doc: entry.after,
       committed: committed(entry.after),
       activeBoardId: entry.boardAfterId,
+      selectedBoardId: null,
       selection: selectionFor(entry.selectionAfter, entry.after, entry.boardAfterId),
       history: step.history,
     })

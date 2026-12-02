@@ -5,6 +5,7 @@ import {
   useReducer,
   useRef,
   useState,
+  type RefObject,
   type PointerEvent as ReactPointerEvent,
   type MouseEvent as ReactMouseEvent,
 } from 'react'
@@ -28,7 +29,7 @@ import {
   type Tool,
   type ToolEvent,
 } from '../core'
-import { isActivatable, isEditable } from './editable'
+import { isActivatable, isArtboardLabel, isEditable } from './editable'
 import { useEditorStore } from './use-editor'
 
 // Modifier flags shared by pointer and keyboard events.
@@ -114,7 +115,7 @@ function toolEvent(store: EditorStore, local: Pt, mods: Modifiers, space: boolea
 // Pointer and key input for the drawing tools. Pointer events come from the canvas element (see the handlers
 // returned here); keyboard events are window-level, as in use-viewport-input. Tool state changes are shown
 // by bumping a version counter, which re-renders the canvas with fresh primitives.
-export function useToolInput(): ToolInput {
+export function useToolInput(canvasRef: RefObject<HTMLDivElement | null>): ToolInput {
   const store = useEditorStore()
   const [tool, setTool] = useState<Tool | null>(null)
   const toolRef = useRef<Tool | null>(null)
@@ -392,10 +393,19 @@ export function useToolInput(): ToolInput {
           return
         }
         if (e.key === 'Escape' || e.key === 'Enter') {
-          if (isEditable(e.target)) return
+          if (e.defaultPrevented || isEditable(e.target)) return
+          if (e.key === 'Escape' && store.getState().selectedBoardId !== null) {
+            if (canvasRef.current?.dataset.pan === 'drag') return
+            if (!store.isArtworkBusy()) {
+              if (!e.repeat) store.clearBoardSelection()
+              e.preventDefault()
+              return
+            }
+          }
           // Select Enter belongs exclusively to the app shortcut table.
           if (e.key === 'Enter') {
             if (ui.activeTool !== 'pen') return
+            if (!store.isArtworkBusy() && isArtboardLabel(e.target)) return
             if (
               !e.repeat &&
               ui.mode === 'shape' &&
@@ -454,7 +464,7 @@ export function useToolInput(): ToolInput {
     )
 
     return () => controller.abort()
-  }, [store])
+  }, [store, canvasRef])
 
   const state = store.getState()
   const primitives = tool?.overlay() ?? []

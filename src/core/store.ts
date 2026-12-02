@@ -3,6 +3,7 @@ import { createCommands, type Command, type GestureFinish, type Recipe } from '.
 import {
   emptyHistory,
   emptySelection,
+  hasArtworkSelection,
   pruneSelection,
   withoutSegment,
   type HistoryState,
@@ -43,6 +44,8 @@ export type EditorState = {
   doc: IconDoc
   committed: { doc: IconDoc; version: number; workspace: number }
   activeBoardId: string
+  // Explicit label selection is transient; the active board remains the editing context.
+  selectedBoardId: string | null
   selection: Selection
   ui: UiState
   history: HistoryState
@@ -111,6 +114,8 @@ export type EditorStore = {
   getState: () => EditorState
   subscribe: (listener: () => void) => () => void
   activateBoard: (id: string) => void
+  selectBoard: (id: string) => boolean
+  clearBoardSelection: () => void
   setSelection: (selection: Selection) => void
   setUi: (patch: Partial<UiState>) => void
   dispatch: (command: Command) => void
@@ -136,6 +141,7 @@ export function createEditorStore(initialDoc: IconDoc): EditorStore {
     doc: initialDoc,
     committed: { doc: initialDoc, version: 0, workspace: 0 },
     activeBoardId: initialDoc.boards[0].id,
+    selectedBoardId: null,
     selection: emptySelection,
     ui: defaultUi,
     history: emptyHistory,
@@ -178,20 +184,34 @@ export function createEditorStore(initialDoc: IconDoc): EditorStore {
       selection: isNodeSelect(next) ? selection : withoutSegment(selection),
     })
   }
+  const isArtworkBusy = () => {
+    if (api.getState().tx) return true
+    for (const isActive of artworkActivity) if (isActive()) return true
+    return false
+  }
   return {
     getState: api.getState,
     subscribe: api.subscribe,
     activateBoard: (id) => {
       const { doc, tx, activeBoardId } = api.getState()
       if (!tx && id !== activeBoardId && doc.boards.some((board) => board.id === id)) {
-        api.setState({ activeBoardId: id, selection: emptySelection })
+        api.setState({ activeBoardId: id, selectedBoardId: null, selection: emptySelection })
       }
+    },
+    selectBoard: (id) => {
+      if (isArtworkBusy() || !api.getState().doc.boards.some((board) => board.id === id))
+        return false
+      api.setState({ activeBoardId: id, selectedBoardId: id, selection: emptySelection })
+      return true
+    },
+    clearBoardSelection: () => {
+      if (api.getState().selectedBoardId !== null) api.setState({ selectedBoardId: null })
     },
     setSelection: (selection) => {
       const { doc, activeBoardId } = api.getState()
       const next = selectionFor(selection, doc, activeBoardId)
       if (selection.nodes.length && !next.nodes.length) invalidNodePicks.add(next)
-      api.setState({ selection: next })
+      api.setState({ selection: next, ...(hasArtworkSelection(next) && { selectedBoardId: null }) })
     },
     setUi,
     clipboard: (action) => {
@@ -228,11 +248,7 @@ export function createEditorStore(initialDoc: IconDoc): EditorStore {
         artworkActivity.delete(isActive)
       }
     },
-    isArtworkBusy: () => {
-      if (api.getState().tx) return true
-      for (const isActive of artworkActivity) if (isActive()) return true
-      return false
-    },
+    isArtworkBusy,
     bindHistoryInput: (input) => {
       historyInput = input
       return () => {

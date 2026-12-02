@@ -6,6 +6,7 @@ import {
   type Viewport,
 } from '../../../core'
 import { useEditor } from '../../../hooks/use-editor'
+import type { ArtboardState } from '../artboard-state'
 import s from './styles.module.css'
 
 // Centers a screen coordinate on a device-independent pixel so a 1 px stroke stays crisp.
@@ -30,10 +31,12 @@ function gridPath(vp: Viewport, size: number, offset: number, width: number, hei
 
 export default function GridLayer({
   board,
-  active = false,
+  gridOnly = false,
+  visualState,
 }: {
   board: Artboard
-  active?: boolean
+  gridOnly?: boolean
+  visualState?: ArtboardState
 }) {
   const { size, origin } = board
   const vp = boardViewport(
@@ -54,17 +57,20 @@ export default function GridLayer({
 
   return (
     <svg className={s.layer} aria-hidden="true">
-      <rect
-        className={active ? `${s.artboard} ${s.active}` : s.artboard}
-        x={left}
-        y={top}
-        width={Math.max(0, right - left)}
-        height={Math.max(0, bottom - top)}
-      />
-      {active && showGrid && gridSpacingVisible(vp.zoom, 1) && (
+      {!gridOnly && (
+        <rect
+          className={s.artboard}
+          data-artboard-state={visualState}
+          x={left}
+          y={top}
+          width={Math.max(0, right - left)}
+          height={Math.max(0, bottom - top)}
+        />
+      )}
+      {gridOnly && showGrid && gridSpacingVisible(vp.zoom, 1) && (
         <path className={s.grid} d={gridPath(vp, size, 1, width, height)} />
       )}
-      {active && showSubgrid && gridSpacingVisible(vp.zoom, 0.5) && (
+      {gridOnly && showSubgrid && gridSpacingVisible(vp.zoom, 0.5) && (
         <path className={s.subgrid} d={gridPath(vp, size, 0.5, width, height)} />
       )}
     </svg>

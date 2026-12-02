@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react'
 import { installViewportZoom, wheelPx } from './viewport-zoom'
-import { isEditable } from './editable'
+import { isArtboardLabel, isEditable } from './editable'
 import type { EditorStore, Pt } from '../core'
 import { canHoldRegionZoom, fitRegion, regionRect } from './region-zoom'
 import { useEditorStore } from './use-editor'
@@ -30,6 +30,7 @@ export function installViewportInput(
   installViewportZoom(el, shell, store, signal)
 
   let spaceHeld = false
+  let spacePanned = false
   let zoomKey: string | null = null
   let region: {
     id: number
@@ -119,6 +120,7 @@ export function installViewportInput(
       if (el.dataset.boardDrag) return
       const spacePan = e.button === 0 && spaceHeld && !el.dataset.drawing
       if (e.button === 1 || spacePan) {
+        if (spacePan) spacePanned = true
         e.preventDefault() // stops middle-click autoscroll
         el.setPointerCapture(e.pointerId)
         drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
@@ -227,9 +229,10 @@ export function installViewportInput(
     (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isEditable(e.target)) return
       if (e.key !== ' ') return
-      e.preventDefault() // no page scroll
+      if (!isArtboardLabel(e.target)) e.preventDefault() // no page scroll
       if (!e.repeat) {
         spaceHeld = true
+        spacePanned = false
         syncCursor()
       }
     },
@@ -239,8 +242,10 @@ export function installViewportInput(
     'keyup',
     (e) => {
       if (zoomKey === (e.code || e.key.toLowerCase())) zoomKey = null
-      else if (e.code === 'Space') spaceHeld = false
-      else return
+      else if (e.code === 'Space') {
+        if (spacePanned && isArtboardLabel(e.target)) e.preventDefault()
+        spaceHeld = spacePanned = false
+      } else return
       syncCursor()
     },
     { signal },
@@ -249,7 +254,7 @@ export function installViewportInput(
   window.addEventListener(
     'blur',
     () => {
-      spaceHeld = false
+      spaceHeld = spacePanned = false
       zoomKey = null
       endRegion()
       syncCursor()
