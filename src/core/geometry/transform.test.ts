@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BoardContent, PathShape, Pt } from '../model'
 import { makeEllipse, makeLine, makeRect } from './shapes'
-import { flipH, flipV, rotateAbout, scaleAbout, scaleDoc } from './transform'
+import { flipH, flipV, rotateAbout, scaleAbout, scaleDoc, translate } from './transform'
 
 // Every anchor and handle, in node order, for coordinate comparisons.
 const allPoints = (s: PathShape): Pt[] =>
@@ -21,6 +21,18 @@ const sample = (): PathShape => {
 }
 
 describe('scaling (AC24)', () => {
+  it('preserves requests in point maps and scales only by a common axis magnitude', () => {
+    const shape = sample()
+    shape.subpaths[0].nodes[0].cornerRadius = 3
+    const origin = { x: 0, y: 0 }
+    const radius = (out: PathShape) => out.subpaths[0].nodes[0].cornerRadius
+    expect(radius(translate(shape, 3, 4))).toBe(3)
+    expect(radius(scaleAbout(shape, 2, 2, origin))).toBe(6)
+    expect(radius(scaleAbout(shape, -2, 2, origin))).toBe(6)
+    expect(radius(scaleAbout(shape, 2, 1, origin))).toBe(3)
+    expect(scaleAbout(shape, 2, 2, origin).subpaths[0].nodes[1]).not.toHaveProperty('cornerRadius')
+  })
+
   it('200% about the origin doubles coordinates and keeps the stroke-width override', () => {
     const shape = { ...sample(), style: { strokeWidth: 2 } }
     const out = scaleAbout(shape, 2, 2, { x: 0, y: 0 })
@@ -58,6 +70,7 @@ describe('scaleDoc (artboard resize)', () => {
   it('scales coordinates by new/old size and leaves stroke widths alone', () => {
     const line = makeLine({ x: 2, y: 2 }, { x: 22, y: 22 })
     if (!line) throw new Error('expected a line')
+    line.subpaths[0].nodes[0].cornerRadius = 3
     const doc: BoardContent = {
       size: 24,
       strokeWidth: 1.5,
@@ -70,6 +83,7 @@ describe('scaleDoc (artboard resize)', () => {
     expect(out.strokeWidth).toBe(1.5)
     expect(out.shapes[0].style).toEqual({ strokeWidth: 3 })
     const [a, b] = out.shapes[0].subpaths[0].nodes
+    expect(a.cornerRadius).toBe(4)
     expect(a.p.x).toBeCloseTo((2 * 32) / 24, 12)
     expect(b.p.x).toBeCloseTo((22 * 32) / 24, 12)
   })

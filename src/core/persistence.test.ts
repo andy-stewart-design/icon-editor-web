@@ -83,6 +83,16 @@ describe('loadDocument', () => {
     expect(result).toEqual({ doc, notice: null, restored: true })
   })
 
+  it('round-trips saved corner radius requests', async () => {
+    const kv = new MemoryKV()
+    const doc: typeof artboardWorkspace = JSON.parse(JSON.stringify(artboardWorkspace))
+    const [a, b] = doc.boards[0].shapes[0].subpaths[0].nodes
+    a.cornerRadius = 2.5
+    b.cornerRadius = 0
+    await saveDocument(kv, doc)
+    expect(await loadDocument(kv, now)).toEqual({ doc, notice: null, restored: true })
+  })
+
   it('opens a default document when nothing is stored', async () => {
     const result = await loadDocument(new MemoryKV(), now)
     expect(result.notice).toBeNull()

@@ -1,11 +1,15 @@
 import type { BoardContent, PathNode, PathShape, Pt } from '../model'
 
-// Applies f to every anchor and handle. Absent handles stay absent. Node modes and style are kept.
-export function mapPoints(shape: PathShape, f: (p: Pt) => Pt): PathShape {
+// Applies f to every anchor and handle. Absent handles stay absent. Other data is kept
+// except when resizing a radius by a common scale magnitude.
+export function mapPoints(shape: PathShape, f: (p: Pt) => Pt, radiusScale = 1): PathShape {
   const mapNode = (n: PathNode): PathNode => {
     const out: PathNode = { id: n.id, p: f(n.p), mode: n.mode }
     if (n.hIn) out.hIn = f(n.hIn)
     if (n.hOut) out.hOut = f(n.hOut)
+    // Keep the request finite even if multiplication overflows.
+    if (n.cornerRadius !== undefined)
+      out.cornerRadius = Math.min(n.cornerRadius * radiusScale, Number.MAX_VALUE)
     return out
   }
   return {
@@ -19,10 +23,15 @@ export function translate(shape: PathShape, dx: number, dy: number): PathShape {
 }
 
 export function scaleAbout(shape: PathShape, sx: number, sy: number, origin: Pt): PathShape {
-  return mapPoints(shape, (p) => ({
-    x: origin.x + (p.x - origin.x) * sx,
-    y: origin.y + (p.y - origin.y) * sy,
-  }))
+  const magnitude = Math.abs(sx)
+  return mapPoints(
+    shape,
+    (p) => ({
+      x: origin.x + (p.x - origin.x) * sx,
+      y: origin.y + (p.y - origin.y) * sy,
+    }),
+    Number.isFinite(magnitude) && magnitude === Math.abs(sy) ? magnitude : 1,
+  )
 }
 
 // Angle in radians, positive is clockwise in document space (y down).

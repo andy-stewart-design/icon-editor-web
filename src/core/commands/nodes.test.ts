@@ -7,6 +7,7 @@ import { createEditorStore } from '../store'
 import {
   cutSelectedSegment,
   deleteSelectedNodes,
+  insertNode,
   nodePanelState,
   setNodePosition,
   setSelectedNodesMode,
@@ -61,6 +62,29 @@ describe('node position (AC31)', () => {
   })
 })
 
+it('retains source requests on insertion without assigning one to the new node', () => {
+  const a = n({ x: 2, y: 2 }, { cornerRadius: 3 })
+  const b = n({ x: 10, y: 2 }, { cornerRadius: 0 })
+  const s = shape([a, b])
+  const doc = docWith([s])
+  const store = createEditorStore(doc)
+  const sel = { shapeIds: [s.id], nodes: [] }
+  store.dispatch(
+    insertNode(contentOfFirstBoard(doc), sel, {
+      shapeId: s.id,
+      subpathId: s.subpaths[0].id,
+      segIndex: 0,
+      t: 0.5,
+    }),
+  )
+  const out = nodesOf(store.getState().doc, s)
+  expect(out).toHaveLength(3)
+  expect(out[0]).toEqual(a)
+  expect(out[2]).toEqual(b)
+  expect(out[1]).not.toHaveProperty('cornerRadius')
+  expect([a.id, b.id]).not.toContain(out[1].id)
+})
+
 describe('node mode commands', () => {
   // A corner node with a bent handle, and a handle-less corner in the middle of an open path.
   const build = () => {
@@ -86,6 +110,25 @@ describe('node mode commands', () => {
       id: a.id,
       p: { x: 2, y: 4 },
       mode: 'corner',
+    })
+  })
+
+  it('keeps the radius when changing mode and retracting handles', () => {
+    const { s, a } = build()
+    a.cornerRadius = 2
+    const store = createEditorStore(docWith([s]))
+    const sel = { shapeIds: [s.id], nodes: [refOf(s, a)] }
+    store.dispatch(setSelectedNodesMode(sel, 'symmetric'))
+    expect(nodesOf(store.getState().doc, s)[0]).toMatchObject({
+      mode: 'symmetric',
+      cornerRadius: 2,
+    })
+    store.dispatch(setSelectedNodesMode(sel, 'straight'))
+    expect(nodesOf(store.getState().doc, s)[0]).toEqual({
+      id: a.id,
+      p: a.p,
+      mode: 'corner',
+      cornerRadius: 2,
     })
   })
 

@@ -9,7 +9,7 @@ export type PathNode = {
   hIn?: Pt // incoming handle, absolute; absent = at anchor
   hOut?: Pt // outgoing handle, absolute; absent = at anchor
   mode: NodeMode
-  // Reserved post-MVP: cornerRadius?: number (live corners)
+  cornerRadius?: number // requested radius in document units; absent or zero = no rounding
 }
 
 export type Subpath = { id: string; nodes: PathNode[]; closed: boolean }
@@ -95,6 +95,11 @@ function checkNode(v: unknown, where: string): void {
   checkPt(v.p, `${where}.p`)
   if (v.hIn !== undefined) checkPt(v.hIn, `${where}.hIn`)
   if (v.hOut !== undefined) checkPt(v.hOut, `${where}.hOut`)
+  if (v.cornerRadius !== undefined)
+    check(
+      isNum(v.cornerRadius) && v.cornerRadius >= 0,
+      `${where}.cornerRadius: expected finite nonnegative number`,
+    )
   check(isNodeMode(v.mode), `${where}.mode: invalid mode`)
 }
 

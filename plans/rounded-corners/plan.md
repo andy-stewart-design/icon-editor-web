@@ -45,11 +45,11 @@ Expected files: `src/core/model.ts`, `src/core/geometry/transform.ts`, `src/core
 
 Tasks:
 
-- [ ] Run the focused command below before changes; note baseline failures separately if any.
-- [ ] Add optional `cornerRadius` to the node and validate finite, nonnegative values at the document boundary. Keep radius-less documents compatible without inferring radii or rewriting old curves.
-- [ ] Preserve requests in point mapping and source-node copies used by topology edits. Scale the request by the common absolute factor on uniform resize; otherwise retain it. Newly inserted nodes don't inherit a nearby corner's radius.
-- [ ] Add compact coverage for a valid saved request, malformed radius data, and uniform versus one-axis scaling. Reuse legacy fixtures rather than adding a second document harness.
-- [ ] Satisfy the verification and completion gate below, and record concise evidence.
+- [x] Run the focused command below before changes; note baseline failures separately if any.
+- [x] Add optional `cornerRadius` to the node and validate finite, nonnegative values at the document boundary. Keep radius-less documents compatible without inferring radii or rewriting old curves.
+- [x] Preserve requests in point mapping and source-node copies used by topology edits. Scale the request by the common absolute factor on uniform resize; otherwise retain it. Newly inserted nodes don't inherit a nearby corner's radius.
+- [x] Add compact coverage for a valid saved request, malformed radius data, and uniform versus one-axis scaling. Reuse legacy fixtures rather than adding a second document harness.
+- [x] Satisfy the verification and completion gate below, and record concise evidence.
 
 Verification: Run `pnpm test src/core/model.test.ts src/core/persistence.test.ts src/core/geometry/transform.test.ts src/core/commands/nodes.test.ts`. Expect radius-less documents to load, valid requests to survive round-trip, invalid values not to enter the model, and transforms to preserve or scale the request as specified. No browser check: nothing is exposed yet.
 

@@ -41,6 +41,7 @@ export function plainNode(n: PathNode): PathNode {
   const out: PathNode = { id: n.id, p: plainPt(n.p), mode: n.mode }
   if (n.hIn) out.hIn = plainPt(n.hIn)
   if (n.hOut) out.hOut = plainPt(n.hOut)
+  if (n.cornerRadius !== undefined) out.cornerRadius = n.cornerRadius
   return out
 }
 
