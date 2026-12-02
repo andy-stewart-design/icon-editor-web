@@ -1,7 +1,8 @@
+import { arcNearEdge, retainedPoint, roundedCornerShape } from '../test-fixtures/rounded-corner'
 import { describe, expect, it } from 'vitest'
 import { segmentsOf } from '../geometry/segments'
 import type { PathNode, PathShape, Subpath } from '../model'
-import { extendPenContour, resolvePenEndpoint } from './penTarget'
+import { idlePenTarget, extendPenContour, resolvePenEndpoint } from './penTarget'
 import { HIT_TOLERANCE_PX } from './selectTool'
 
 const pt = (x: number, y = 0) => ({ x, y })
@@ -119,5 +120,19 @@ describe('extendPenContour', () => {
       closed: true,
       nodes: [{ id: 'c' }, a],
     })
+  })
+})
+
+it('blocks the nearest visible arc even within reach of a retained edge', () => {
+  const target = (point: PathNode['p']) => idlePenTarget(roundedCornerShape, point, 16, 2)
+  expect(target(arcNearEdge)).toEqual({ kind: 'blocked' })
+  expect(target({ x: 10, y: -2 })).toEqual({ kind: 'empty' })
+  expect(target(retainedPoint)).toMatchObject({
+    kind: 'insert',
+    hit: {
+      segIndex: 0,
+      t: expect.closeTo(0.6),
+      point: { x: expect.closeTo(6), y: expect.closeTo(4) },
+    },
   })
 })

@@ -1,6 +1,7 @@
+import { arcApex, radius, retainedPoint, roundedCornerShape } from '../test-fixtures/rounded-corner'
 import { contentOfFirstBoard, workspaceWithShapes } from '../test-fixtures/artboard-workspace'
 import { describe, expect, it } from 'vitest'
-import { deleteSelectedNodes, translateNodes } from '../commands/nodes'
+import { cutSelectedSegment, deleteSelectedNodes, translateNodes } from '../commands/nodes'
 import { evalSegment, segmentsOf } from '../geometry/segments'
 import { newId } from '../ids'
 import type { NodeRef, Selection } from '../history'
@@ -444,4 +445,38 @@ describe('node tool hover refresh after a doc change without pointer movement', 
     tool.refreshHover()
     expect(tool.overlay()).toEqual([])
   })
+})
+
+it('outlines the clipped contour and routes arc presses to the corner, never to segment edits', () => {
+  const s = roundedCornerShape
+  const { store, tool } = setup([s], { shapeIds: [s.id], nodes: [] })
+  const { doc } = store.getState()
+  expect(selectionOutline(contentOfFirstBoard(doc), store.getState().selection)).toMatchObject([
+    { kind: 'segmentOutline', to: { x: expect.closeTo(7), y: expect.closeTo(3) } },
+    { kind: 'arcOutline', radius: expect.closeTo(radius) },
+    { kind: 'segmentOutline', from: { x: expect.closeTo(13), y: expect.closeTo(3) } },
+  ])
+  const arc = ev(arcApex.x, arcApex.y)
+  tool.pointerDown(arc)
+  tool.pointerUp(arc)
+  const { selection } = store.getState()
+  expect(selection.nodes).toEqual([refOf(s, s.subpaths[0].nodes[1])])
+  expect(selection.segment).toBeUndefined()
+  tool.doubleClick(arc)
+  store.dispatch(cutSelectedSegment(selection))
+  expect(store.getState().doc).toBe(doc)
+
+  const edge = ev(retainedPoint.x, retainedPoint.y)
+  tool.pointerDown(edge)
+  tool.pointerUp(edge)
+  expect(nodeOverlay(contentOfFirstBoard(doc), store.getState().selection)).toContainEqual(
+    expect.objectContaining({
+      kind: 'segmentSelected',
+      to: { x: expect.closeTo(7), y: expect.closeTo(3) },
+    }),
+  )
+  tool.doubleClick(edge)
+  const nodes = store.getState().doc.boards[0].shapes[0].subpaths[0].nodes
+  expect(nodes[1].p).toEqual({ x: expect.closeTo(6), y: expect.closeTo(4) })
+  expect(nodes[2].cornerRadius).toBe(radius)
 })

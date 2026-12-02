@@ -1,9 +1,10 @@
+import { roundedCornerShape } from '../test-fixtures/rounded-corner'
 import { activeContent, createEditorStore } from '../store'
 import { artboardWorkspace } from '../test-fixtures/artboard-workspace'
 import { describe, expect, it } from 'vitest'
 import { boardContent, parseIconDoc, type PathNode, type PathShape, type Subpath } from '../model'
 import { legacyIconDoc, legacyIconSvg } from '../test-fixtures/legacy-icon-doc'
-import { serializeSvg, type SvgInput } from '.'
+import { serializeBody, serializeSvg, type SvgInput } from '.'
 
 const corner = (id: string, x: number, y: number): PathNode => ({ id, p: { x, y }, mode: 'corner' })
 const sub = (id: string, nodes: PathNode[], closed = false): Subpath => ({ id, nodes, closed })
@@ -108,4 +109,32 @@ describe('serializeSvg', () => {
     ])
     expect(serializeSvg(doc)).not.toMatch(/transform|\bid=|class=|style=/)
   })
+})
+
+it('exports the clipped lines and circular arc through SVG and the shared content body', () => {
+  const input = svgWith([roundedCornerShape])
+  const path =
+    '<path d="M0 10L7 2.9999999999999996A4.242640687119286 4.242640687119286 0 0 1 13 2.9999999999999996L20 10"/>'
+  expect(serializeBody(input)).toBe(path)
+  expect(serializeSvg(input)).toBe(`${ROOT_OPEN}\n  ${path}\n</svg>`)
+})
+
+it('closes a rounded seam back to its evaluated start', () => {
+  const [sp] = roundedCornerShape.subpaths
+  const [a, b, c] = sp.nodes
+  const closed = { ...roundedCornerShape, subpaths: [{ ...sp, nodes: [b, c, a], closed: true }] }
+  expect(serializeBody(svgWith([closed]))).toBe(
+    '<path d="M13 2.9999999999999996L20 10L0 10L7 2.9999999999999996A4.242640687119286 4.242640687119286 0 0 1 13 2.9999999999999996Z"/>',
+  )
+})
+
+it('preserves tiny arcs and cubic controls only on the active rounded subpath', () => {
+  const [sp] = roundedCornerShape.subpaths
+  const [a, b, c] = sp.nodes
+  const last = { ...corner('last', 24.1234, 12), hIn: { x: 23.4567, y: 10 } }
+  const rounded = { ...sp, nodes: [a, { ...b, cornerRadius: 0.001 }, c, last] }
+  const legacy = sub('legacy', [c, last])
+  expect(serializeBody(svgWith([shape('mixed', [rounded, legacy])]))).toBe(
+    '<path d="M0 10L9.999292893218813 0.0007071067811865473A0.001 0.001 0 0 1 10.000707106781187 0.0007071067811865473L20 10C20 10 23.4567 10 24.1234 12M20 10C20 10 23.46 10 24.12 12"/>',
+  )
 })

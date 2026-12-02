@@ -1,3 +1,4 @@
+import { arcApex, roundedCornerShape } from '../test-fixtures/rounded-corner'
 import { describe, expect, it } from 'vitest'
 import { distanceToShape, segmentIntersectsRect, shapeIntersectsRect } from './hit'
 import { makeEllipse, makeLine } from './shapes'
@@ -22,4 +23,18 @@ describe('hit distance and marquee intersection', () => {
     expect(shapeIntersectsRect(circle, { x: 3, y: 11, w: 2, h: 2 })).toBe(true)
     expect(shapeIntersectsRect(circle, { x: 0, y: 11, w: 3.5, h: 2 })).toBe(false)
   })
+})
+
+it('hits the visible arc but not the clipped anchor or the removed edge', () => {
+  for (const point of [
+    { x: 10, y: 0 },
+    { x: 9, y: 1 },
+  ]) {
+    expect(distanceToShape(roundedCornerShape, point)).toBeGreaterThan(0.5)
+    expect(shapeIntersectsRect(roundedCornerShape, { ...point, w: 0.01, h: 0.01 })).toBe(false)
+  }
+  expect(distanceToShape(roundedCornerShape, arcApex)).toBeCloseTo(0, 12)
+  expect(
+    shapeIntersectsRect(roundedCornerShape, { x: 9.999, y: arcApex.y - 0.001, w: 0.002, h: 0.002 }),
+  ).toBe(true)
 })

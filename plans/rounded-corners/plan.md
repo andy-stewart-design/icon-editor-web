@@ -89,11 +89,11 @@ Expected files: `src/core/serialize/index.ts`, `src/core/geometry/bounds.ts`, `s
 
 Tasks:
 
-- [ ] Use evaluated pieces for serialization (canvas, previews, and SVG copy), visible bounds, shape hits, and Node segment outlines. Don't put clipped anchors back into visible bounds. Keep legacy path output and isolated-node behavior.
-- [ ] Preserve original anchor/handle picking. A visible arc hit resolves to its owning corner in Node mode, never an adjacent edge; don't expose the arc as a target for segment Cut or Node/Pen insertion. Keep unrelated node-level actions unchanged.
-- [ ] Route retained-piece edits to the original source segment and source position. For Pen, classify the visible hit before deciding whether it can be inserted into; don't fall through to a neighboring edge or treat an arc as empty space.
-- [ ] Reuse a small rounded-path fixture across focused checks for clipped bounds/hits and SVG, arc target ownership/rejection, and retained-source insertion mapping. Reuse the existing legacy SVG fixture.
-- [ ] Satisfy the verification and completion gate below, and record concise evidence.
+- [x] Use evaluated pieces for serialization (canvas, previews, and SVG copy), visible bounds, shape hits, and Node segment outlines. Don't put clipped anchors back into visible bounds. Keep legacy path output and isolated-node behavior.
+- [x] Preserve original anchor/handle picking. A visible arc hit resolves to its owning corner in Node mode, never an adjacent edge; don't expose the arc as a target for segment Cut or Node/Pen insertion. Keep unrelated node-level actions unchanged.
+- [x] Route retained-piece edits to the original source segment and source position. For Pen, classify the visible hit before deciding whether it can be inserted into; don't fall through to a neighboring edge or treat an arc as empty space.
+- [x] Reuse a small rounded-path fixture across focused checks for clipped bounds/hits and SVG, arc target ownership/rejection, and retained-source insertion mapping. Reuse the existing legacy SVG fixture.
+- [x] Satisfy the verification and completion gate below, and record concise evidence.
 
 Verification: Run `pnpm test src/core/serialize/index.test.ts src/core/geometry/bounds.test.ts src/core/geometry/hit.test.ts src/core/tools/nodeTool.test.ts src/core/tools/penTarget.test.ts src/core/tools/penTool.test.ts`. Expect the visible contour and SVG to agree, hit/edit targets to resolve as above, and existing unrounded and baked fixtures to retain behavior. The browser check using actual user-authored radii is at Phase 1 exit.
 

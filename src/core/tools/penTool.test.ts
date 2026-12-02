@@ -1,3 +1,4 @@
+import { arcNearEdge, retainedPoint, roundedCornerShape } from '../test-fixtures/rounded-corner'
 import { contentOfFirstBoard, workspaceWithShapes } from '../test-fixtures/artboard-workspace'
 import { describe, expect, it } from 'vitest'
 import { segmentsOf } from '../geometry/segments'
@@ -973,4 +974,27 @@ describe('new Pen point handle modes', () => {
     })
     expect(store.getState().history.past).toHaveLength(1)
   })
+})
+
+it('Node Pen consumes a rounded arc press and inserts at the visible retained-edge cue', () => {
+  const shape = roundedCornerShape
+  const store = createEditorStore(workspaceWithShapes([shape]))
+  store.setSelection({ shapeIds: [shape.id], nodes: [] })
+  store.setUi({ mode: 'node', activeTool: 'pen' })
+  const tool = createPenTool(store, { mode: 'node' })
+  const { doc } = store.getState()
+
+  tool.hover?.(ev(arcNearEdge.x, arcNearEdge.y))
+  expect(tool.overlay().some((p) => p.kind === 'nodeHover')).toBe(false)
+  click(tool, arcNearEdge.x, arcNearEdge.y)
+  expect(tool.hasActiveDrawing()).toBe(false)
+  expect(store.getState().doc).toBe(doc)
+
+  tool.hover?.(ev(retainedPoint.x, retainedPoint.y))
+  const cue = tool.overlay().find((p) => p.kind === 'nodeHover')
+  expect(cue).toMatchObject({ p: { x: expect.closeTo(6), y: expect.closeTo(4) } })
+  click(tool, retainedPoint.x, retainedPoint.y)
+  const contour = store.getState().doc.boards[0].shapes[0].subpaths[0]
+  expect(contour.nodes[1].p).toEqual({ x: expect.closeTo(6), y: expect.closeTo(4) })
+  expect(store.getState().history.past.at(-1)?.label).toBe('Insert node')
 })

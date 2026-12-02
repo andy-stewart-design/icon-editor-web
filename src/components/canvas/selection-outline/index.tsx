@@ -20,18 +20,19 @@ export default function SelectionOutline({ doc }: { doc: BoardContent }) {
   return (
     <svg className={s.layer} aria-hidden="true">
       {prims.map((p, i) => {
-        if (p.kind !== 'segmentOutline') return null
+        if (p.kind !== 'segmentOutline' && p.kind !== 'arcOutline') return null
         const a = docToScreen(vp, p.from)
-        const c1 = docToScreen(vp, p.c1)
-        const c2 = docToScreen(vp, p.c2)
         const b = docToScreen(vp, p.to)
-        return (
-          <path
-            key={i}
-            className={s.segmentOutline}
-            d={`M${a.x} ${a.y}C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${b.x} ${b.y}`}
-          />
-        )
+        let d = `M${a.x} ${a.y}`
+        if (p.kind === 'arcOutline') {
+          const r = p.radius * vp.zoom
+          d += `A${r} ${r} 0 0 ${p.sweep > 0 ? 1 : 0} ${b.x} ${b.y}`
+        } else {
+          const c1 = docToScreen(vp, p.c1)
+          const c2 = docToScreen(vp, p.c2)
+          d += `C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${b.x} ${b.y}`
+        }
+        return <path key={i} className={s.segmentOutline} d={d} />
       })}
     </svg>
   )

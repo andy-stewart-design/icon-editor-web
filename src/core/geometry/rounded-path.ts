@@ -185,3 +185,23 @@ export function evaluateRoundedSubpath(sp: Subpath) {
     corners: fits.flatMap((fit) => (fit ? [fit.info] : [])),
   }
 }
+
+// Only straight pieces can be clipped by the line–line evaluator. Keep the
+// original handles and cubic parameterization for all untrimmed curves.
+export function retainedSegment({ source, start, end }: RetainedPiece): Segment {
+  if (!source.straight) return source
+  return {
+    ...source,
+    from: { ...source.from, p: start },
+    to: { ...source.to, p: end },
+    c1: start,
+    c2: end,
+  }
+}
+
+export function arcContainsDirection(arc: CornerArc, x: number, y: number) {
+  const start = Math.atan2(arc.start.y - arc.center.y, arc.start.x - arc.center.x)
+  const turn = Math.sign(arc.sweep) * (Math.atan2(y, x) - start)
+  const full = 2 * Math.PI
+  return (turn + full) % full <= Math.abs(arc.sweep)
+}
