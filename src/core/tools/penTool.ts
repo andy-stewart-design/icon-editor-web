@@ -44,7 +44,7 @@ function withHandle(node: PathNode, handle: Pt | null): PathNode {
   }
 }
 
-// Single-subpath path with an empty style, so it inherits the document defaults. Ids come from newId().
+// Single-subpath path with an empty style, so it inherits the artboard defaults. Ids come from newId().
 function committedPath(nodes: PathNode[], closed: boolean): PathShape {
   return { id: newId(), type: 'path', style: {}, subpaths: [{ id: newId(), nodes, closed }] }
 }
@@ -253,7 +253,7 @@ export function createPenTool(
       if (context.mode === 'node' && !destination) {
         const shape = selectedShape()
         if (!shape) return
-        const target = idlePenTarget(shape, e.pt, e.zoom, host.getState().doc.strokeWidth)
+        const target = idlePenTarget(shape, e.pt, e.zoom, activeContent(host.getState()))
         if (target.kind === 'blocked') return
         if (target.kind === 'insert') {
           const { hit } = target
@@ -451,7 +451,7 @@ export function createPenTool(
       const idleTarget =
         idleShape &&
         lastHover &&
-        idlePenTarget(idleShape, lastHover.pt, lastHover.zoom, host.getState().doc.strokeWidth)
+        idlePenTarget(idleShape, lastHover.pt, lastHover.zoom, activeContent(host.getState()))
       const endpoint = destination?.endpoint ?? press?.start?.endpoint
       const closing = press?.closing === true
       const close = closeAnchor()

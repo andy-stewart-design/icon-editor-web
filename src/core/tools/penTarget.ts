@@ -1,5 +1,5 @@
 import { nearestVisiblePiece } from '../geometry/hit'
-import type { PathNode, PathShape, Pt, Subpath } from '../model'
+import type { BoardContent, PathNode, PathShape, Pt, Subpath } from '../model'
 import { HIT_TOLERANCE_PX } from './selectTool'
 
 type ContourEnd = 'head' | 'tail'
@@ -38,7 +38,12 @@ export function resolvePenEndpoint(shape: PathShape, pt: Pt, zoom: number): PenE
 
 // Idle Node Pen uses the raw pointer for both the cue and the press. Anchors
 // that cannot resume consume the hit rather than starting a disconnected contour.
-export function idlePenTarget(shape: PathShape, pt: Pt, zoom: number, strokeWidth: number) {
+export function idlePenTarget(
+  shape: PathShape,
+  pt: Pt,
+  zoom: number,
+  board: Pick<BoardContent, 'size' | 'strokeWidth' | 'clipToArtboard'>,
+) {
   const endpoint = resolvePenEndpoint(shape, pt, zoom)
   if (endpoint) return { kind: 'resume', endpoint } as const
   const tolerance = HIT_TOLERANCE_PX / zoom
@@ -48,8 +53,11 @@ export function idlePenTarget(shape: PathShape, pt: Pt, zoom: number, strokeWidt
     )
   )
     return { kind: 'blocked' } as const
+  // Editing anchors remain visible outside the board; path segments do not.
+  if (board.clipToArtboard && (pt.x < 0 || pt.y < 0 || pt.x > board.size || pt.y > board.size))
+    return { kind: 'empty' } as const
   const hit = nearestVisiblePiece(shape, pt)
-  if (!hit || hit.distance > tolerance + (shape.style.strokeWidth ?? strokeWidth) / 2)
+  if (!hit || hit.distance > tolerance + (shape.style.strokeWidth ?? board.strokeWidth) / 2)
     return { kind: 'empty' } as const
   if (hit.kind === 'arc' || !(hit.t > 0 && hit.t < 1)) return { kind: 'blocked' } as const
   return { kind: 'insert', hit } as const

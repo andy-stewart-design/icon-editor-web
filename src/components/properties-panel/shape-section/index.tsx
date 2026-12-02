@@ -39,7 +39,7 @@ const JOINS = [
 ] as const satisfies readonly { value: Linejoin; label: string }[]
 
 // Shown only when something is selected. Bounds edits go through setSelectionBounds. Style fields are per-shape
-// overrides applied to every selected shape; "Inherited" means the value comes from the document default.
+// overrides applied to every selected shape; "Inherited" means the value comes from the artboard default.
 export default function ShapeSection() {
   const store = useEditorStore()
   const doc = useActiveContent()

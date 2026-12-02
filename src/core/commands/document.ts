@@ -3,53 +3,61 @@ import { scaleDoc } from '../geometry/transform'
 import { isValidArtboardSize, isValidStrokeWidth } from '../validation'
 import type { Linecap, Linejoin } from '../model'
 
-// Document-level defaults. Each one is a single entry. Assigning the same value leaves the doc reference unchanged,
+// Artboard-level defaults. Each one is a single entry. Assigning the same value leaves the doc reference unchanged,
 // so dispatch records nothing.
-export function setDocStrokeWidth(width: number): Command {
+export function setArtboardStrokeWidth(width: number): Command {
   return {
-    label: 'Document stroke width',
-    recipe: (_, d) => {
+    label: 'Artboard stroke width',
+    recipe: (d) => {
       if (!isValidStrokeWidth(width) || d.strokeWidth === width) return
       d.strokeWidth = width
     },
   }
 }
 
-export function setDocLinecap(cap: Linecap): Command {
+export function setArtboardLinecap(cap: Linecap): Command {
   return {
-    label: 'Document linecap',
-    recipe: (_, d) => {
+    label: 'Artboard linecap',
+    recipe: (d) => {
       if (d.linecap !== cap) d.linecap = cap
     },
   }
 }
 
-export function setDocLinejoin(join: Linejoin): Command {
+export function setArtboardLinejoin(join: Linejoin): Command {
   return {
-    label: 'Document linejoin',
-    recipe: (_, d) => {
+    label: 'Artboard linejoin',
+    recipe: (d) => {
       if (d.linejoin !== join) d.linejoin = join
     },
   }
 }
 
-// 'keep' changes only doc.size, so coordinates stay put and shapes may extend past the artboard.
-// 'scale' multiplies every coordinate by newSize / size about the origin (scaleDoc), and stroke widths stay as they are.
-export type ResizeMode = 'keep' | 'scale'
-
-export function resizeArtboard(size: number, mode: ResizeMode): Command {
+export function setArtboardScaleOnResize(scaleOnResize: boolean): Command {
   return {
-    label: mode === 'keep' ? 'Resize artboard' : 'Resize artboard (scale)',
-    recipe: (d) => {
-      if (!isValidArtboardSize(size) || d.size === size) return
-      if (mode === 'keep') {
-        d.size = size
-        return
-      }
-      // scaleDoc reads the draft and returns a new doc. Copying size and shapes back keeps the other fields intact.
-      const next = scaleDoc(d, size)
-      d.size = next.size
-      d.shapes = next.shapes
+    label: 'Scale on resize',
+    recipe: (board) => {
+      board.scaleOnResize = scaleOnResize
+    },
+  }
+}
+
+export function setArtboardClipToArtboard(clipToArtboard: boolean): Command {
+  return {
+    label: 'Clip to artboard',
+    recipe: (board) => {
+      board.clipToArtboard = clipToArtboard
+    },
+  }
+}
+
+export function resizeArtboard(size: number): Command {
+  return {
+    label: 'Resize artboard',
+    recipe: (board) => {
+      if (!isValidArtboardSize(size) || board.size === size) return
+      if (board.scaleOnResize) board.shapes = scaleDoc(board, size).shapes
+      board.size = size
     },
   }
 }

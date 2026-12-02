@@ -11,7 +11,7 @@ export { boardAt, boardPoint } from './boardPoint'
 export function paintedShapeAt(doc: IconDoc, world: Pt, zoom: number) {
   for (let i = doc.boards.length - 1; i >= 0; i--) {
     const board = doc.boards[i]
-    const shapeId = hitTestShape(boardContent(doc, board), boardPoint(world, board.origin), zoom)
+    const shapeId = hitTestShape(boardContent(board), boardPoint(world, board.origin), zoom)
     if (shapeId !== null) return { board, shapeId }
   }
 }
@@ -39,7 +39,7 @@ export function boardForPress(state: EditorState, world: Pt, shift: boolean) {
     const shape =
       selection.shapeIds.length === 1 &&
       active.shapes.find(({ id }) => id === selection.shapeIds[0])
-    if (shape && idlePenTarget(shape, local, zoom, doc.strokeWidth).kind !== 'empty') return active
+    if (shape && idlePenTarget(shape, local, zoom, active).kind !== 'empty') return active
   }
   return boardAt(doc, world) ?? active
 }

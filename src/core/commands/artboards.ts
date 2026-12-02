@@ -1,6 +1,12 @@
 import type { Command, Recipe } from '../commands'
 import { newId } from '../ids'
-import { artboardFor, type Artboard, type IconDoc } from '../model'
+import {
+  artboardFor,
+  defaultArtboardProperties,
+  type StrokeDefaults,
+  type Artboard,
+  type IconDoc,
+} from '../model'
 import { cloneWithNewIds } from './arrange'
 import { translateRecipe } from './selection'
 
@@ -11,6 +17,8 @@ export function prepareArtboardInsertion(
   size: number,
   shapes: Artboard['shapes'],
   label: string,
+  properties: StrokeDefaults &
+    Pick<Artboard, 'scaleOnResize' | 'clipToArtboard'> = defaultArtboardProperties(),
 ) {
   const active = artboardFor(doc, activeId)
   const gap = 8
@@ -24,7 +32,19 @@ export function prepareArtboardInsertion(
     if (x + size + gap <= board.origin.x) break
     x = Math.max(x, board.origin.x + board.size + gap)
   }
-  const board: Artboard = { id: newId(), name, size, shapes, origin: { x, y } }
+  const { strokeWidth, linecap, linejoin, scaleOnResize, clipToArtboard } = properties
+  const board: Artboard = {
+    strokeWidth,
+    linecap,
+    linejoin,
+    scaleOnResize,
+    clipToArtboard,
+    id: newId(),
+    name,
+    size,
+    shapes,
+    origin: { x, y },
+  }
   const command: Command = {
     label,
     recipe: (_, draft) => {
@@ -42,6 +62,7 @@ export function prepareArtboardCopy(doc: IconDoc, source: Artboard, name = `${so
     source.size,
     source.shapes.map(cloneWithNewIds),
     'Duplicate artboard',
+    source,
   )
 }
 

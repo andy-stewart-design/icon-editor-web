@@ -73,7 +73,7 @@ export const applyEditsInput = applyEditsToolInput.refine(
   'A batch may supply at most 256 path nodes',
 )
 
-// Missing fields leave overrides alone; null resets a field to the shared default.
+// Missing fields leave overrides alone; null resets a field to the artboard default.
 function patchStroke(original: Style, patch: z.output<typeof stroke>) {
   const result = { ...original }
   const { strokeWidth, linecap, linejoin } = patch

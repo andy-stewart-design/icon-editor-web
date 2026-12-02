@@ -23,6 +23,44 @@ function setup(doc = createDefaultDoc()) {
 }
 
 describe('agent controller', () => {
+  it('inspects properties of blank boards and boards with fully overridden strokes', async () => {
+    const doc = structuredClone(artboardWorkspace)
+    const [blank, overridden] = doc.boards
+    const blankProperties = {
+      strokeWidth: 3,
+      linecap: 'square',
+      linejoin: 'bevel',
+      scaleOnResize: true,
+    } as const
+    const overriddenProperties = {
+      strokeWidth: 4,
+      linecap: 'round',
+      linejoin: 'round',
+      scaleOnResize: false,
+    } as const
+    const strokeOverride = { strokeWidth: 2, linecap: 'butt', linejoin: 'miter' } as const
+    Object.assign(blank, blankProperties, { shapes: [] })
+    Object.assign(overridden, overriddenProperties)
+    overridden.shapes[0].style = strokeOverride
+
+    const { controller, session, request } = setup(doc)
+    const inspect = createAgentTools(controller, session).find(
+      ({ name }) => name === 'inspect_workspace',
+    )!
+    const context = { signal: request.signal }
+    const boards = [
+      { boardId: blank.id, ...blankProperties },
+      { boardId: overridden.id, ...overriddenProperties },
+    ]
+
+    expect(await inspect.handler({}, context)).toMatchObject({ status: 'ok', boards })
+    expect(await inspect.handler({ boardId: overridden.id }, context)).toMatchObject({
+      status: 'ok',
+      boards,
+      board: { boardId: overridden.id, shapes: [{ effectiveStroke: strokeOverride }] },
+    })
+  })
+
   it('exports only the requested committed board during a draft', async () => {
     const { store, doc, controller, session, request } = setup(artboardWorkspace)
     const [active, inactive] = doc.boards
@@ -39,7 +77,7 @@ describe('agent controller', () => {
         status: 'ok',
         boardId: board.id,
         revision,
-        svg: serializeSvg(boardContent(doc, board)),
+        svg: serializeSvg(boardContent(board)),
       })
     }
     expect(await exportSvg.handler({ boardId: 'missing' }, context)).toEqual({
@@ -265,7 +303,7 @@ describe('agent writes', () => {
     expect(replaced.style.linecap).toBeUndefined()
     expect(replaced.subpaths[0].id).not.toBe(source.shapes[0].subpaths[0].id)
     expect(current.boards[0]).toBe(doc.boards[0])
-    expect(current.strokeWidth).toBe(doc.strokeWidth)
+    expect(current.boards[1].strokeWidth).toBe(doc.boards[1].strokeWidth)
     expect(store.getState().activeBoardId).toBe(boardId)
     expect(apply([{ kind: 'replace-path', pathId, subpaths }], source.id)).toEqual({
       status: 'ok',
@@ -284,9 +322,9 @@ describe('agent writes', () => {
     controller.setGrant(session, boardId, true)
     const beforeStyle = revision()
     store.dispatch({
-      label: 'Shared stroke',
-      recipe: (_, draft) => {
-        draft.strokeWidth = 4
+      label: 'Artboard stroke',
+      recipe: (board) => {
+        board.strokeWidth = 4
       },
     })
     expect(apply([line], boardId, beforeStyle)).toEqual({ status: 'stale-revision' })

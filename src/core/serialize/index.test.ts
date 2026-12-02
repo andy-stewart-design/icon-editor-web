@@ -15,16 +15,21 @@ const shape = (id: string, subpaths: Subpath[], style: PathShape['style'] = {}):
   style,
 })
 const sharedStroke = { strokeWidth: 1.5, linecap: 'round', linejoin: 'round' } as const
-const svgWith = (shapes: PathShape[], size = 24): SvgInput => ({ ...sharedStroke, size, shapes })
+const svgWith = (shapes: PathShape[], size = 24): SvgInput => ({
+  ...sharedStroke,
+  size,
+  shapes,
+  clipToArtboard: false,
+})
 
 const ROOT_OPEN =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'
+  '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" overflow="visible">'
 
 describe('serializeSvg', () => {
   it('matches the full legacy SVG without cropping or reordering paths', () => {
     const parsed = parseIconDoc(legacyIconDoc)
     if (parsed.kind !== 'ok') throw new Error('expected legacy migration')
-    expect(serializeSvg(boardContent(parsed.doc, parsed.doc.boards[0]))).toBe(legacyIconSvg)
+    expect(serializeSvg(boardContent(parsed.doc.boards[0]))).toBe(legacyIconSvg)
   })
 
   it('exports each board independently even when their local paths overlap', () => {

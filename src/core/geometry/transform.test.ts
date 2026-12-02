@@ -89,6 +89,8 @@ describe('scaleDoc (artboard resize)', () => {
     line.subpaths[0].nodes[0].cornerRadius = 3
     line.subpaths[0].nodes[1].cornerRadius = 0
     const doc: BoardContent = {
+      clipToArtboard: false,
+
       size: 24,
       strokeWidth: 1.5,
       linecap: 'round',

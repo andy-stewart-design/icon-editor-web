@@ -9,7 +9,6 @@ import {
   type Selection,
 } from './history'
 import { captureClipboard, pasteClipboard, type Clipboard } from './commands/clipboard'
-import type { ResizeMode } from './commands/document'
 import { artboardFor, boardContent, type IconDoc } from './model'
 import type { LoadResult, SaveStatus } from './persistence'
 import { boardViewport, screenToDoc, type Size, type Viewport } from './viewport'
@@ -28,7 +27,6 @@ export type UiState = {
   mode: EditMode
   activeTool: ActiveTool
   rectRadius: number // requested corner radius for the Rectangle tool, in doc units
-  artboardResizeMode: ResizeMode // how shapes respond when the artboard size field commits; editor UI only
   saveStatus: SaveStatus // 'failing' while the last save attempt failed
   loadNotice: LoadResult['notice'] // set on boot when the stored document was replaced
 }
@@ -56,7 +54,7 @@ export function activeBoard(state: Pick<EditorState, 'doc' | 'activeBoardId'>) {
 }
 
 export function activeContent(state: Pick<EditorState, 'doc' | 'activeBoardId'>) {
-  return boardContent(state.doc, activeBoard(state))
+  return boardContent(activeBoard(state))
 }
 
 export function activeViewport(state: Pick<EditorState, 'doc' | 'activeBoardId' | 'ui'>) {
@@ -73,7 +71,6 @@ export const defaultUi: UiState = {
   mode: 'shape',
   activeTool: 'select',
   rectRadius: 0,
-  artboardResizeMode: 'keep',
   saveStatus: 'ok',
   loadNotice: null,
 }

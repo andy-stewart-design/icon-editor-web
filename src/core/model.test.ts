@@ -1,28 +1,45 @@
 import { describe, expect, it } from 'vitest'
-import { createDefaultDoc, parseIconDoc } from './model'
+import { boardContent, createDefaultDoc, parseIconDoc } from './model'
+import { serializeSvg } from './serialize'
 import { artboardWorkspace } from './test-fixtures/artboard-workspace'
 
 const [small, large] = artboardWorkspace.boards
 const withBoards = (...boards: unknown[]) => ({ ...artboardWorkspace, boards })
 
 describe('workspace schema', () => {
-  it('creates one empty board at the origin with shared defaults', () => {
+  it('creates one empty board at the origin with artboard defaults', () => {
     const doc = createDefaultDoc()
     expect(doc).toEqual({
       id: expect.any(String),
-      version: 2,
-      strokeWidth: 1.5,
-      linecap: 'round',
-      linejoin: 'round',
+      version: 3,
       boards: [
         {
           id: expect.any(String),
           name: 'Artboard 1',
           size: 24,
+          strokeWidth: 1.5,
+          linecap: 'round',
+          linejoin: 'round',
+          scaleOnResize: false,
+          clipToArtboard: false,
           origin: { x: 0, y: 0 },
           shapes: [],
         },
       ],
+    })
+  })
+
+  it('defaults missing clipping settings to off and rejects non-booleans', () => {
+    const parsed = parseIconDoc(withBoards({ ...small, clipToArtboard: undefined }, large))
+    if (parsed.kind !== 'ok') throw new Error('expected a valid workspace')
+    expect(parsed.doc.boards[0].clipToArtboard).toBe(false)
+    const svg = serializeSvg(boardContent(parsed.doc.boards[0]))
+    expect(svg).toContain('overflow="visible"')
+    expect(svg).toBe(serializeSvg(boardContent(small)))
+    expect(parsed.doc.boards[1].clipToArtboard).toBe(false)
+    expect(parseIconDoc(withBoards({ ...small, clipToArtboard: 'false' }))).toEqual({
+      kind: 'invalid',
+      reason: 'board.clipToArtboard: expected boolean',
     })
   })
 
@@ -40,6 +57,10 @@ describe('workspace schema', () => {
     ['shared shape identity', withBoards(small, { ...large, shapes: small.shapes })],
     ['nonfinite origin', withBoards({ ...small, origin: { x: 0, y: Infinity } })],
     ['nonpositive size', withBoards({ ...small, size: 0 })],
+    ['missing local stroke width', withBoards({ ...small, strokeWidth: undefined })],
+    ['missing local resize behavior', withBoards({ ...small, scaleOnResize: undefined })],
+    ['invalid local cap', withBoards({ ...small, linecap: 'invalid' })],
+    ['invalid local join', withBoards({ ...small, linejoin: 'invalid' })],
     ['missing shapes', withBoards({ ...small, shapes: undefined })],
     [
       'bad mode',
@@ -97,6 +118,6 @@ describe('workspace schema', () => {
   })
 
   it('reports a newer version before validating', () => {
-    expect(parseIconDoc({ version: 3 })).toEqual({ kind: 'newerVersion', version: 3 })
+    expect(parseIconDoc({ version: 4 })).toEqual({ kind: 'newerVersion', version: 4 })
   })
 })

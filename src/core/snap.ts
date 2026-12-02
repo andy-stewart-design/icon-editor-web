@@ -26,10 +26,10 @@ export type SnapTarget =
 // targets is null on both axes when snapping is disabled (the point is returned unchanged).
 export type SnapResult = { point: Pt; targets: { x: SnapTarget | null; y: SnapTarget | null } }
 
-const snapToGrid = (v: number, increment: number): number =>
+export const snapToGrid = (v: number, increment: number): number =>
   Math.round(v / increment) * increment + 0 // + 0 turns -0 into 0
 
-function boundsLines(bounds: readonly Rect[]): SnapLine[] {
+export function boundsLines(bounds: readonly Rect[]): SnapLine[] {
   const lines: SnapLine[] = []
   for (const b of bounds) {
     lines.push(

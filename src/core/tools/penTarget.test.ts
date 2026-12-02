@@ -124,7 +124,12 @@ describe('extendPenContour', () => {
 })
 
 it('blocks the nearest visible arc even within reach of a retained edge', () => {
-  const target = (point: PathNode['p']) => idlePenTarget(inheritedCornerShape, point, 16, 2)
+  const target = (point: PathNode['p']) =>
+    idlePenTarget(inheritedCornerShape, point, 16, {
+      size: 24,
+      strokeWidth: 2,
+      clipToArtboard: false,
+    })
   expect(target(arcNearEdge)).toEqual({ kind: 'blocked' })
   expect(target({ x: 10, y: -2 })).toEqual({ kind: 'empty' })
   expect(target(retainedPoint)).toMatchObject({
@@ -135,4 +140,14 @@ it('blocks the nearest visible arc even within reach of a retained edge', () => 
       point: { x: expect.closeTo(6), y: expect.closeTo(4) },
     },
   })
+})
+
+it('clips segment targeting at the board edge without hiding editing anchors', () => {
+  const path = shape(contour('crossing', [node('head', -10), node('middle', -6), node('tail', 10)]))
+  const board = { size: 24, strokeWidth: 2, clipToArtboard: true }
+  expect(idlePenTarget(path, pt(-2), 16, board).kind).toBe('empty')
+  expect(idlePenTarget(path, pt(0), 16, board).kind).toBe('insert')
+  expect(idlePenTarget(path, pt(-10), 16, board).kind).toBe('resume')
+  expect(idlePenTarget(path, pt(-6), 16, board).kind).toBe('blocked')
+  expect(idlePenTarget(path, pt(-2), 16, { ...board, clipToArtboard: false }).kind).toBe('insert')
 })

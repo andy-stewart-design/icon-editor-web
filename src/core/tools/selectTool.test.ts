@@ -1,3 +1,4 @@
+import { defaultArtboardProperties } from '../model'
 import { contentOfFirstBoard, workspaceWithShapes } from '../test-fixtures/artboard-workspace'
 import { describe, expect, it } from 'vitest'
 import { nudgeSelection, selectAll } from '../commands/selection'
@@ -195,7 +196,14 @@ describe('select tool handles', () => {
     const r = makeRect(4, 4, 8, 8)
     if (!r) throw new Error('degenerate rect')
     const doc = docWith([r])
-    const target = { id: 'target', name: 'Target', origin: { x: 14, y: 3 }, size: 24, shapes: [] }
+    const target = {
+      ...defaultArtboardProperties(),
+      id: 'target',
+      name: 'Target',
+      origin: { x: 14, y: 3 },
+      size: 24,
+      shapes: [],
+    }
     doc.boards.push(target)
     const store = createEditorStore(doc)
     store.setUi({ snapEnabled: false })
@@ -259,6 +267,7 @@ function transferSetup(sourceOnTop = false) {
   const source = doc.boards[0]
   source.origin = { x: -10, y: 5 }
   const target = {
+    ...defaultArtboardProperties(),
     id: 'target',
     name: 'Target',
     size: 16,

@@ -45,6 +45,8 @@ export type SelectTool = Tool & {
 // Topmost shape whose stroke covers pt. Reach is the tolerance in doc units (6 screen px ÷ zoom) plus half the
 // stroke width, so a point just outside a 1.5 stroke still hits. Null when nothing is in reach.
 export function hitTestShape(doc: BoardContent, pt: Pt, zoom: number): string | null {
+  if (doc.clipToArtboard && (pt.x < 0 || pt.y < 0 || pt.x > doc.size || pt.y > doc.size))
+    return null
   const tolerance = HIT_TOLERANCE_PX / zoom
   for (let i = doc.shapes.length - 1; i >= 0; i--) {
     const shape = doc.shapes[i]
@@ -56,6 +58,14 @@ export function hitTestShape(doc: BoardContent, pt: Pt, zoom: number): string | 
 
 // Shapes whose geometry intersects the marquee, in z-order.
 export function shapesInRect(doc: BoardContent, rect: Rect): string[] {
+  if (doc.clipToArtboard) {
+    const x = Math.max(0, rect.x)
+    const y = Math.max(0, rect.y)
+    const w = Math.min(doc.size, rect.x + rect.w) - x
+    const h = Math.min(doc.size, rect.y + rect.h) - y
+    if (w < 0 || h < 0) return []
+    rect = { x, y, w, h }
+  }
   return doc.shapes.filter((s) => shapeIntersectsRect(s, rect)).map((s) => s.id)
 }
 

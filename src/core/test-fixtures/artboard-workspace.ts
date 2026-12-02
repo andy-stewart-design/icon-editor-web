@@ -6,7 +6,15 @@ export function workspaceWithShapes(shapes: PathShape[]): IconDoc {
   return doc
 }
 
-export const contentOfFirstBoard = (doc: IconDoc) => boardContent(doc, doc.boards[0])
+export const contentOfFirstBoard = (doc: IconDoc) => boardContent(doc.boards[0])
+
+const boardProperties = {
+  strokeWidth: 1.5,
+  linecap: 'round',
+  linejoin: 'round',
+  scaleOnResize: false,
+  clipToArtboard: false,
+} as const
 
 const line = (id: string, a: Pt, b: Pt): PathShape => ({
   id,
@@ -23,12 +31,10 @@ const line = (id: string, a: Pt, b: Pt): PathShape => ({
 
 export const artboardWorkspace: IconDoc = {
   id: 'workspace-fixture',
-  version: 2,
-  strokeWidth: 1.5,
-  linecap: 'round',
-  linejoin: 'round',
+  version: 3,
   boards: [
     {
+      ...boardProperties,
       id: 'small',
       name: 'Small',
       size: 24,
@@ -39,6 +45,7 @@ export const artboardWorkspace: IconDoc = {
       ],
     },
     {
+      ...boardProperties,
       id: 'large',
       name: 'Large',
       size: 32,
