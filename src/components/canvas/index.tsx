@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, type CSSProperties, type RefObject } from 'react'
 import { activeBoard, boardContent, initialWorkspaceViewport } from '../../core'
 import { useEditor, useEditorStore } from '../../hooks/use-editor'
+import { useArtboardResize } from '../../hooks/use-artboard-resize'
 import { useToolInput } from '../../hooks/use-tool-input'
 import { useViewportInput } from '../../hooks/use-viewport-input'
 import { artboardState } from './artboard-state'
@@ -20,6 +21,7 @@ export default function Canvas({ shellRef }: { shellRef: RefObject<HTMLElement |
   const zoomRegion = useViewportInput(ref, shellRef)
   // Tool handlers coexist with the viewport handlers: viewport pan takes the pointer when it starts first.
   const tools = useToolInput(ref)
+  useArtboardResize(ref)
   const doc = useEditor((st) => st.doc)
   const board = useEditor(activeBoard)
   const selectedBoardId = useEditor((st) => st.selectedBoardId)

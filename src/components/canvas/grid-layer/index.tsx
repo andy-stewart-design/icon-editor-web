@@ -80,10 +80,34 @@ export default function GridLayer({
       </svg>
       {!gridOnly && visualState === 'selected' && (
         <svg className={`${s.layer} ${s.handles}`} aria-hidden="true">
-          <SquareHandle x={left} y={top} />
-          <SquareHandle x={left + borderWidth} y={top} />
-          <SquareHandle x={left} y={top + borderHeight} />
-          <SquareHandle x={left + borderWidth} y={top + borderHeight} />
+          <SquareHandle
+            x={left}
+            y={top}
+            data-resize-corner="nw"
+            data-resize-board={board.id}
+            tabIndex={-1}
+          />
+          <SquareHandle
+            x={left + borderWidth}
+            y={top}
+            data-resize-corner="ne"
+            data-resize-board={board.id}
+            tabIndex={-1}
+          />
+          <SquareHandle
+            x={left}
+            y={top + borderHeight}
+            data-resize-corner="sw"
+            data-resize-board={board.id}
+            tabIndex={-1}
+          />
+          <SquareHandle
+            x={left + borderWidth}
+            y={top + borderHeight}
+            data-resize-corner="se"
+            data-resize-board={board.id}
+            tabIndex={-1}
+          />
         </svg>
       )}
     </>

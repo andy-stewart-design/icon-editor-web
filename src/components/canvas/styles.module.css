@@ -73,7 +73,7 @@
 }
 
 .regionZoomOverlay {
-  z-index: 2;
+  z-index: 3;
 
   rect {
     fill: rgb(37 99 235 / 10%);

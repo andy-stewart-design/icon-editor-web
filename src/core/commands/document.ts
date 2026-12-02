@@ -1,7 +1,8 @@
 import type { Command } from '../commands'
 import { scaleDoc } from '../geometry/transform'
-import { isValidArtboardSize, isValidStrokeWidth } from '../validation'
-import type { Linecap, Linejoin } from '../model'
+import { ARTBOARD_MAX, ARTBOARD_MIN, isValidArtboardSize, isValidStrokeWidth } from '../validation'
+import { translateRecipe } from './selection'
+import type { Linecap, Linejoin, Pt } from '../model'
 
 // Artboard-level defaults. Each one is a single entry. Assigning the same value leaves the doc reference unchanged,
 // so dispatch records nothing.
@@ -51,12 +52,55 @@ export function setArtboardClipToArtboard(clipToArtboard: boolean): Command {
   }
 }
 
+export type ArtboardCorner = 'nw' | 'ne' | 'sw' | 'se'
+
+// Project the grab displacement onto the corner's diagonal. Use the displacement rather
+// than the absolute cursor position so pixel snapping and off-center grabs don't jump.
+export function resizeArtboardFromCorner(corner: ArtboardCorner, delta: Pt): Command {
+  const west = corner.endsWith('w')
+  const north = corner.startsWith('n')
+  const change = ((west ? -delta.x : delta.x) + (north ? -delta.y : delta.y)) / 2
+  return {
+    label: 'Resize artboard',
+    recipe: (board, draft) => {
+      if (!Number.isFinite(change) || Math.round(change) === 0) return
+      // Persisted boards can start outside the Size field's range. Keep that
+      // starting edge reachable, without rounding it on a blocked drag.
+      const min = Math.min(ARTBOARD_MIN, board.size)
+      const max = Math.max(ARTBOARD_MAX, board.size)
+      const target = Math.min(max, Math.max(min, board.size + change))
+      if (target === board.size) return
+      const size = Math.min(max, Math.max(min, Math.round(target)))
+      const shift = board.size - size
+      resizeArtboardFrame(size, { x: west ? shift : 0, y: north ? shift : 0 }).recipe(board, draft)
+    },
+  }
+}
+
 export function resizeArtboard(size: number): Command {
   return {
     label: 'Resize artboard',
-    recipe: (board) => {
-      if (!isValidArtboardSize(size) || board.size === size) return
+    recipe: (board, draft) => {
+      if (isValidArtboardSize(size)) resizeArtboardFrame(size, { x: 0, y: 0 }).recipe(board, draft)
+    },
+  }
+}
+
+function resizeArtboardFrame(size: number, originShift: Pt): Command {
+  return {
+    label: 'Resize artboard',
+    recipe: (board, draft) => {
+      if (board.size === size) return
+      const { x, y } = originShift
       if (board.scaleOnResize) board.shapes = scaleDoc(board, size).shapes
+      else if (x || y)
+        translateRecipe(
+          board.shapes.map(({ id }) => id),
+          -x,
+          -y,
+        )(board, draft)
+      if (x) board.origin.x += x
+      if (y) board.origin.y += y
       board.size = size
     },
   }

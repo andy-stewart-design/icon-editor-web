@@ -14,6 +14,7 @@ import { validateArtboardSize } from '../validation'
 import { createEditorStore } from '../store'
 import {
   resizeArtboard,
+  resizeArtboardFromCorner,
   setArtboardLinecap,
   setArtboardStrokeWidth,
   setArtboardScaleOnResize,
@@ -47,6 +48,105 @@ function setup(shapes: PathShape[]) {
 }
 
 const anchors = (s: PathShape) => s.subpaths.flatMap((sp) => sp.nodes.map((n) => n.p))
+
+describe('artboard corner resize', () => {
+  it.each([
+    ['nw', -6, -6, -6, -6],
+    ['ne', 6, -6, 0, -6],
+    ['sw', -6, 6, -6, 0],
+    ['se', 6, 6, 0, 0],
+  ] as const)('keeps the opposite corner anchored for %s', (corner, x, y, dx, dy) => {
+    const store = createEditorStore(artboardWorkspace)
+    const [before, other] = store.getState().doc.boards
+    store.dispatch(resizeArtboardFromCorner(corner, { x, y }))
+    const [after, untouched] = store.getState().doc.boards
+    expect(after.size).toBe(30)
+    expect(after.origin).toEqual({ x: before.origin.x + dx, y: before.origin.y + dy })
+    expect(untouched).toBe(other)
+  })
+
+  it('rounds size and clamps in both directions without flipping', () => {
+    const store = createEditorStore(artboardWorkspace)
+    store.begin('Resize artboard')
+    for (const [delta, size] of [
+      [-2000, 8],
+      [1.6, 26],
+      [2000, 256],
+    ]) {
+      store.update(resizeArtboardFromCorner('ne', { x: delta, y: -delta }).recipe)
+      expect(store.getState().doc.boards[0]).toMatchObject({
+        size,
+        origin: { x: -12.25, y: 32.25 - size },
+      })
+    }
+    store.cancel()
+  })
+
+  it.each([
+    [300.25, -1, 299, 8],
+    [4.75, 1, 6, 256],
+  ])(
+    'resizes a persisted size of %s gradually toward the normal range',
+    (start, step, next, limit) => {
+      const doc = workspaceWithShapes([])
+      doc.boards[0].size = start
+      const store = createEditorStore(doc)
+      const resize = (d: number) =>
+        store.update(resizeArtboardFromCorner('se', { x: d, y: d }).recipe)
+      store.begin('Resize artboard')
+      for (const d of [-step * 0.1, -step * 10, step * 0.1]) {
+        resize(d)
+        expect(store.getState().doc).toBe(doc)
+      }
+      resize(step)
+      expect(store.getState().doc.boards[0].size).toBe(next)
+      resize(step * 1000)
+      expect(store.getState().doc.boards[0].size).toBe(limit)
+      resize(0)
+      store.commit()
+      expect(store.getState().doc).toBe(doc)
+      expect(store.getState().history.past).toHaveLength(0)
+    },
+  )
+
+  it.each([false, true])(
+    'keeps all clipped artwork and applies scale=%s from the transaction base',
+    (scaleOnResize) => {
+      const shape = line([2, 4], [22, 24])
+      shape.subpaths[0].nodes[0].hOut = { x: 6, y: 8 }
+      const doc = workspaceWithShapes([shape])
+      Object.assign(doc.boards[0], {
+        origin: { x: 10, y: 20 },
+        scaleOnResize,
+        clipToArtboard: true,
+      })
+      const store = createEditorStore(doc)
+      store.begin('Resize artboard')
+      store.update(resizeArtboardFromCorner('nw', { x: 16, y: 16 }).recipe)
+      store.update(resizeArtboardFromCorner('nw', { x: 12, y: 12 }).recipe)
+      store.commit()
+      const board = store.getState().doc.boards[0]
+      expect(board).toMatchObject({ size: 12, origin: { x: 22, y: 32 }, clipToArtboard: true })
+      expect(anchors(board.shapes[0])).toEqual(
+        scaleOnResize
+          ? [
+              { x: 1, y: 2 },
+              { x: 11, y: 12 },
+            ]
+          : [
+              { x: -10, y: -8 },
+              { x: 10, y: 12 },
+            ],
+      )
+      expect(board.shapes[0].subpaths[0].nodes[0].hOut).toEqual(
+        scaleOnResize ? { x: 3, y: 4 } : { x: -6, y: -4 },
+      )
+      expect(store.getState().history.past).toHaveLength(1)
+      store.undo()
+      expect(store.getState().doc).toBe(doc)
+    },
+  )
+})
 
 describe('artboard resize (AC27, AC28)', () => {
   it('stay in place changes only the size and keeps coordinates (AC27)', () => {
