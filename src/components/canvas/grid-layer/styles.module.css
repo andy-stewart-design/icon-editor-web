@@ -25,3 +25,8 @@
 .subgrid {
   stroke: #efefef;
 }
+
+/* Keep handles visible above board fills and content, but below the label and region zoom. */
+.handles {
+  z-index: 1;
+}
