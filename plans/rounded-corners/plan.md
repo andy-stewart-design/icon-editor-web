@@ -18,10 +18,10 @@ This plan is an execution contract. Routine execution changes only task checkbox
 
 ## Phase overview and delivery boundary
 
-| Phase | Outcome | Dependencies | Exit gate |
-| --- | --- | --- | --- |
-| 1 | Live line–line rounding, including new rectangles, inspector, and canvas drag | None | Full existing regression suite, build and source checks, and user browser acceptance |
-| 2 | Live line–curve and curve–curve rounding through the same controls | Phase 1 exit gate and PR 1 as the base | Full regression and build checks, plus user browser acceptance of curved joins and straight-corner parity |
+| Phase | Outcome                                                                       | Dependencies                           | Exit gate                                                                                                 |
+| ----- | ----------------------------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 1     | Live line–line rounding, including new rectangles, inspector, and canvas drag | None                                   | Full existing regression suite, build and source checks, and user browser acceptance                      |
+| 2     | Live line–curve and curve–curve rounding through the same controls            | Phase 1 exit gate and PR 1 as the base | Full regression and build checks, plus user browser acceptance of curved joins and straight-corner parity |
 
 Delivery boundary: Phase 1 is PR 1; Phase 2 is PR 2. Steps are reviewable increments, not separate PRs. Keep the model/parser/transform changes in Step 1.1 together and the drawing, hit, and edit consumer switch in Step 1.3 together. Don't introduce user-authored radii before the consumer switch is complete.
 
@@ -204,17 +204,17 @@ Phase 2 exit gate: After Step 2.2, run `pnpm test`, `pnpm check`, `pnpm lint`, `
 
 ## Final acceptance
 
-| Spec acceptance ID | Owning step / gate | Verification and expected result | Evidence location |
-| --- | --- | --- | --- |
-| AC1 | 1.2, 1.4 | Geometry eligibility plus inspector checks agree on which straight-sided joins qualify. | [1.2](evidence/step-1.2.md), [1.4](evidence/step-1.4.md) |
-| AC2 | 1.4, 2.1, 2.2 / Phase 2 exit | PR 1 explains the curve limitation; PR 2 rounds both curved join types smoothly but excludes already-smooth Free joins. | [1.4](evidence/step-1.4.md), [2.1](evidence/step-2.1.md), [2.2](evidence/step-2.2.md) |
-| AC3 | 1.1, 1.4 | Storage boundary and browser checks cover mixed selection, invalid input, reload, and clearing to zero. | [1.1](evidence/step-1.1.md), [1.4](evidence/step-1.4.md) |
-| AC4 | 1.5 / Phase 1 exit | Browser drag previews the fit, commits one undo step, and cancels without adding one. | [1.5](evidence/step-1.5.md) |
-| AC5 | 1.2, 2.2 | Fit tests cover deterministic shared-edge limits, inward/outward turns, released room, and no overlapping trims. | [1.2](evidence/step-1.2.md), [2.2](evidence/step-2.2.md) |
-| AC6 | 1.3 / Phase 1 exit; Phase 2 exit parity | Core composition and browser checks confirm visible/exported outline and correct arc and retained-edge targets. | [1.3](evidence/step-1.3.md), [1.5](evidence/step-1.5.md), [2.2](evidence/step-2.2.md) |
-| AC7 | 1.3, 1.4 | Legacy fixture output stays unchanged; new rounded rectangles have four source corners and live requests. | [1.3](evidence/step-1.3.md), [1.4](evidence/step-1.4.md) |
-| AC8 | 1.1 / Phase 1 exit | Transform test and visual resize comparison distinguish uniform, unequal-axis, and baked behavior. | [1.1](evidence/step-1.1.md), [1.5](evidence/step-1.5.md) |
-| AC9 | 1.2 / Phase 1 exit, 2.2 | Test and browser checks confirm a temporarily inactive or unfit radius is retained, and restored geometry can round again. | [1.2](evidence/step-1.2.md), [1.5](evidence/step-1.5.md), [2.2](evidence/step-2.2.md) |
+| Spec acceptance ID | Owning step / gate                      | Verification and expected result                                                                                           | Evidence location                                                                     |
+| ------------------ | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| AC1                | 1.2, 1.4                                | Geometry eligibility plus inspector checks agree on which straight-sided joins qualify.                                    | [1.2](evidence/step-1.2.md), [1.4](evidence/step-1.4.md)                              |
+| AC2                | 1.4, 2.1, 2.2 / Phase 2 exit            | PR 1 explains the curve limitation; PR 2 rounds both curved join types smoothly but excludes already-smooth Free joins.    | [1.4](evidence/step-1.4.md), [2.1](evidence/step-2.1.md), [2.2](evidence/step-2.2.md) |
+| AC3                | 1.1, 1.4                                | Storage boundary and browser checks cover mixed selection, invalid input, reload, and clearing to zero.                    | [1.1](evidence/step-1.1.md), [1.4](evidence/step-1.4.md)                              |
+| AC4                | 1.5 / Phase 1 exit                      | Browser drag previews the fit, commits one undo step, and cancels without adding one.                                      | [1.5](evidence/step-1.5.md)                                                           |
+| AC5                | 1.2, 2.2                                | Fit tests cover deterministic shared-edge limits, inward/outward turns, released room, and no overlapping trims.           | [1.2](evidence/step-1.2.md), [2.2](evidence/step-2.2.md)                              |
+| AC6                | 1.3 / Phase 1 exit; Phase 2 exit parity | Core composition and browser checks confirm visible/exported outline and correct arc and retained-edge targets.            | [1.3](evidence/step-1.3.md), [1.5](evidence/step-1.5.md), [2.2](evidence/step-2.2.md) |
+| AC7                | 1.3, 1.4                                | Legacy fixture output stays unchanged; new rounded rectangles have four source corners and live requests.                  | [1.3](evidence/step-1.3.md), [1.4](evidence/step-1.4.md)                              |
+| AC8                | 1.1 / Phase 1 exit                      | Transform test and visual resize comparison distinguish uniform, unequal-axis, and baked behavior.                         | [1.1](evidence/step-1.1.md), [1.5](evidence/step-1.5.md)                              |
+| AC9                | 1.2 / Phase 1 exit, 2.2                 | Test and browser checks confirm a temporarily inactive or unfit radius is retained, and restored geometry can round again. | [1.2](evidence/step-1.2.md), [1.5](evidence/step-1.5.md), [2.2](evidence/step-2.2.md) |
 
 ## Rollback and recovery
 
