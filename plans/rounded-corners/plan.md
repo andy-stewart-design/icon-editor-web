@@ -67,11 +67,11 @@ Expected files: new `src/core/geometry/rounded-path.ts` and `src/core/geometry/r
 
 Tasks:
 
-- [ ] Classify joins from the selected node and the two facing segment handles. Return enough information to distinguish an unsupported curve from a usable join or a node with no corner. For AC1, a real line–line corner displays Straight: the inspector derives Free from a nonzero handle, which would make at least one side curved. Don't introduce a separate stored Free mode or an impossible Free line–line fixture; exercise Free with handles in Phase 2.
-- [ ] Evaluate retained pieces and tangent circular arcs in path order. Keep each retained piece's source segment and parameter interval, each arc's source corner ID, and enough fit information to position a radius handle. Preserve subpath closure and unrounded/isolated behavior.
-- [ ] Fit competing trims deterministically, including the closing edge, without changing stored requests. Preserve source geometry outside the trim intervals; unusable joins stay unrounded.
-- [ ] Add a compact geometry suite covering eligibility and fallback, and a shared-edge case with acute/concave turns and a closed seam. Assert tangent joins, non-overlapping trims, unchanged requests, and restored rounding when the join qualifies again or the shared edge gains room.
-- [ ] Satisfy the verification and completion gate below, and record concise evidence.
+- [x] Classify joins from the selected node and the two facing segment handles. Return enough information to distinguish an unsupported curve from a usable join or a node with no corner. For AC1, a real line–line corner displays Straight: the inspector derives Free from a nonzero handle, which would make at least one side curved. Don't introduce a separate stored Free mode or an impossible Free line–line fixture; exercise Free with handles in Phase 2.
+- [x] Evaluate retained pieces and tangent circular arcs in path order. Keep each retained piece's source segment and parameter interval, each arc's source corner ID, and enough fit information to position a radius handle. Preserve subpath closure and unrounded/isolated behavior.
+- [x] Fit competing trims deterministically, including the closing edge, without changing stored requests. Preserve source geometry outside the trim intervals; unusable joins stay unrounded.
+- [x] Add a compact geometry suite covering eligibility and fallback, and a shared-edge case with acute/concave turns and a closed seam. Assert tangent joins, non-overlapping trims, unchanged requests, and restored rounding when the join qualifies again or the shared edge gains room.
+- [x] Satisfy the verification and completion gate below, and record concise evidence.
 
 Verification: After adding the suite, run `pnpm test src/core/geometry/rounded-path.test.ts`. Expect source topology to stay unchanged, capped requests to remain editable, and evaluated pieces to be finite and ordered with stable source references. No browser check before the consumer switch.
 
