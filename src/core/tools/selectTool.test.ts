@@ -165,6 +165,32 @@ describe('nudge and select-all commands (AC12)', () => {
 })
 
 describe('select tool handles', () => {
+  it.each([
+    [20, 20, 12, 8, 8],
+    [44, 20, 12, 32, 8],
+    [4, 20, 4, 8, 8],
+  ])('keeps live radius requests when dragging SE to (%i, %i)', (x, y, left, w, h) => {
+    const r = makeRect(12, 12, 4, 4)!
+    r.defaultCornerRadius = 2
+    r.subpaths[0].nodes[0].cornerRadius = 1
+    const store = createEditorStore(docWith([r]))
+    store.setUi({ snapEnabled: false })
+    store.setSelection({ shapeIds: [r.id], nodes: [] })
+    const tool = createSelectTool(store)
+    tool.pointerDown(ev(16, 16))
+    tool.pointerMove(ev(x, y))
+    tool.pointerUp(ev(x, y))
+    const [out] = store.getState().doc.boards[0].shapes
+    expect(selectionBounds([out])).toEqual({ x: left, y: 12, w, h })
+    expect(out.defaultCornerRadius).toBe(2)
+    expect(out.subpaths[0].nodes.map((n) => n.cornerRadius)).toEqual([
+      1,
+      undefined,
+      undefined,
+      undefined,
+    ])
+  })
+
   it('dragging the se handle resizes as one history entry; the rotate handle rotates; Esc restores', () => {
     const r = makeRect(4, 4, 8, 8)
     if (!r) throw new Error('degenerate rect')

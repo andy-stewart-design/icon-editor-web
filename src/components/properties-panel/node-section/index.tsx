@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import {
   isNodeSelect,
   nodePanelState,
+  resetSelectedCornerRadius,
   setNodePosition,
   setSelectedNodesMode,
   setSelectedCornerRadius,
@@ -73,6 +74,9 @@ export default function NodeSection() {
             label="Corner radius"
             value={state.cornerRadius}
             exact
+            commitUnchanged
+            overridden={state.hasCornerRadiusOverride}
+            onReset={() => store.dispatch(resetSelectedCornerRadius(store.getState().selection))}
             validate={validateCornerRadius}
             onCommit={(radius) =>
               store.dispatch(setSelectedCornerRadius(store.getState().selection, radius))

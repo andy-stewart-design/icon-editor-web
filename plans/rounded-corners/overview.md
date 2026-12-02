@@ -2,7 +2,7 @@
 
 ## Purpose and intended change
 
-Corner rounding should be available after drawing, not just when a rectangle is created. Select a corner with the Node tool, set its **Corner radius** in the sidebar or adjust it on the canvas, and come back later to change it. Set the radius to zero to restore the original corner.
+Corner rounding should be available after drawing, not just when a rectangle is created. Set a default **Default corner radius** in the Shape sidebar to round all eligible corners. Use the Node sidebar or canvas handle to override an individual corner. A node radius of zero keeps that corner sharp; Reset in the Node sidebar restores inheritance. Entering zero in the Shape sidebar clears the default without changing node overrides.
 
 ## Mental model
 

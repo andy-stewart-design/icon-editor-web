@@ -48,7 +48,7 @@ type VisibleHit =
 export function nearestVisiblePiece(shape: PathShape, pt: Pt) {
   let best: VisibleHit | null = null
   for (const [subpathIndex, sp] of shape.subpaths.entries()) {
-    for (const piece of evaluateRoundedSubpath(sp).pieces) {
+    for (const piece of evaluateRoundedSubpath(sp, shape.defaultCornerRadius).pieces) {
       if (piece.kind === 'arc') {
         const distance = distanceToArc(piece, pt)
         if (
@@ -80,7 +80,7 @@ export function nearestVisiblePiece(shape: PathShape, pt: Pt) {
 export function distanceToShape(shape: PathShape, p: Pt): number {
   let best = Infinity
   for (const sp of shape.subpaths) {
-    const { start, pieces } = evaluateRoundedSubpath(sp)
+    const { start, pieces } = evaluateRoundedSubpath(sp, shape.defaultCornerRadius)
     if (pieces.length === 0 && start)
       best = Math.min(best, Math.hypot(start.x - p.x, start.y - p.y))
     for (const piece of pieces) {
@@ -159,7 +159,7 @@ function arcIntersectsRect(arc: CornerArc, r: Rect) {
 // Marquee test: true when any part of the centreline meets the rect. Cubics are sampled to a polyline.
 export function shapeIntersectsRect(shape: PathShape, r: Rect): boolean {
   for (const sp of shape.subpaths) {
-    const { start, pieces } = evaluateRoundedSubpath(sp)
+    const { start, pieces } = evaluateRoundedSubpath(sp, shape.defaultCornerRadius)
     if (pieces.length === 0 && start && segmentIntersectsRect(start, start, r)) return true
     for (const piece of pieces) {
       if (piece.kind === 'arc') {

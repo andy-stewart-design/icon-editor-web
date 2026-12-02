@@ -22,6 +22,24 @@ function closePoint(actual: Pt, expected: Pt) {
 }
 
 describe('rounded subpaths', () => {
+  it('uses the default only on eligible corners with no explicit override', () => {
+    const sp = path([
+      [0, 0],
+      [10, 0],
+      [10, 10],
+    ])
+    expect(evaluateRoundedSubpath(sp, 2).corners).toMatchObject([{ requestedRadius: 2 }])
+    sp.nodes[1].cornerRadius = 3
+    expect(evaluateRoundedSubpath(sp, 2).corners).toMatchObject([{ requestedRadius: 3 }])
+    sp.nodes[1].cornerRadius = 0
+    const sharp = evaluateRoundedSubpath(sp, 2)
+    expect(sharp.corners).toMatchObject([{ requestedRadius: 0, fittedRadius: 0 }])
+    expect(sharp.pieces.every((piece) => piece.kind === 'retained')).toBe(true)
+    delete sp.nodes[1].cornerRadius
+    sp.nodes[1].mode = 'smooth'
+    expect(evaluateRoundedSubpath(sp, 2).corners).toEqual([])
+  })
+
   it('classifies actual joins and reactivates a request after ineligibility', () => {
     const sp = path([
       [0, 0],

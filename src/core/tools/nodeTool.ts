@@ -141,7 +141,7 @@ export function selectionOutline(doc: BoardContent, sel: Selection): OverlayPrim
   for (const shape of doc.shapes) {
     if (!sel.shapeIds.includes(shape.id)) continue
     for (const sp of shape.subpaths) {
-      for (const piece of evaluateRoundedSubpath(sp).pieces) {
+      for (const piece of evaluateRoundedSubpath(sp, shape.defaultCornerRadius).pieces) {
         if (piece.kind === 'arc') {
           out.push({
             kind: 'arcOutline',
@@ -168,7 +168,7 @@ export function nodeOverlay(doc: BoardContent, sel: Selection): OverlayPrimitive
   const resolved = sel.segment && resolveSegment(doc, sel.segment)
   const piece =
     resolved &&
-    evaluateRoundedSubpath(resolved.subpath).pieces.find(
+    evaluateRoundedSubpath(resolved.subpath, resolved.shape.defaultCornerRadius).pieces.find(
       (piece) => piece.kind === 'retained' && piece.source.index === resolved.segment.index,
     )
   const picked = piece?.kind === 'retained' && retainedSegment(piece)

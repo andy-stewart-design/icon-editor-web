@@ -32,8 +32,8 @@ export function segmentBounds(seg: Segment): Rect {
 }
 
 // A lone node still has bounds, but clipped source anchors do not.
-export function subpathBounds(sp: Subpath): Rect | null {
-  const { start, pieces } = evaluateRoundedSubpath(sp)
+export function subpathBounds(sp: Subpath, defaultCornerRadius?: number): Rect | null {
+  const { start, pieces } = evaluateRoundedSubpath(sp, defaultCornerRadius)
   let r = start ? pointRect(start) : null
   for (const piece of pieces) {
     if (piece.kind === 'retained') {
@@ -68,6 +68,7 @@ export function shapeBounds(shape: PathShape): Rect | null {
 // Bounds of the geometry only, never including stroke width. Null when nothing has geometry.
 export function selectionBounds(shapes: PathShape[]): Rect | null {
   let r: Rect | null = null
-  for (const shape of shapes) for (const sp of shape.subpaths) r = unionRect(r, subpathBounds(sp))
+  for (const shape of shapes)
+    for (const sp of shape.subpaths) r = unionRect(r, subpathBounds(sp, shape.defaultCornerRadius))
   return r
 }

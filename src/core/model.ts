@@ -9,7 +9,7 @@ export type PathNode = {
   hIn?: Pt // incoming handle, absolute; absent = at anchor
   hOut?: Pt // outgoing handle, absolute; absent = at anchor
   mode: NodeMode
-  cornerRadius?: number // requested radius in document units; absent or zero = no rounding
+  cornerRadius?: number // requested radius in document units; absent = inherit the shape default; zero = sharp
 }
 
 export type Subpath = { id: string; nodes: PathNode[]; closed: boolean }
@@ -24,7 +24,13 @@ export type Style = {
   fill?: 'none' // widened post-MVP
 }
 
-export type PathShape = { id: string; type: 'path'; subpaths: Subpath[]; style: Style }
+export type PathShape = {
+  id: string
+  type: 'path'
+  subpaths: Subpath[]
+  style: Style
+  defaultCornerRadius?: number // requested radius in document units
+}
 export type Shape = PathShape // union kept for future widening
 
 export type StrokeDefaults = { strokeWidth: number; linecap: Linecap; linejoin: Linejoin }
@@ -123,6 +129,11 @@ function checkShape(v: unknown, where: string): void {
     for (const [j, n] of sp.nodes.entries()) checkNode(n, `${w}.nodes[${j}]`)
     check(typeof sp.closed === 'boolean', `${w}.closed: expected boolean`)
   }
+  if (v.defaultCornerRadius !== undefined)
+    check(
+      isNum(v.defaultCornerRadius) && v.defaultCornerRadius >= 0,
+      `${where}.defaultCornerRadius: expected finite nonnegative number`,
+    )
   checkStyle(v.style, `${where}.style`)
 }
 

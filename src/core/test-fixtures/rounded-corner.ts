@@ -22,3 +22,16 @@ export const roundedCornerShape: PathShape = {
     },
   ],
 }
+
+export const inheritedCornerShape: PathShape = {
+  ...roundedCornerShape,
+  defaultCornerRadius: radius,
+  subpaths: roundedCornerShape.subpaths.map((sp) => ({
+    ...sp,
+    nodes: sp.nodes.map((node) => {
+      const inherited = { ...node }
+      delete inherited.cornerRadius
+      return inherited
+    }),
+  })),
+}

@@ -25,8 +25,8 @@ export function presentationAttributes(defaults: StrokeDefaults): Attr[] {
   ]
 }
 
-function subpathData(sp: Subpath): string {
-  const { start, pieces, closed } = evaluateRoundedSubpath(sp)
+function subpathData(sp: Subpath, defaultCornerRadius?: number): string {
+  const { start, pieces, closed } = evaluateRoundedSubpath(sp, defaultCornerRadius)
   if (!start) return ''
   // Keep the evaluated contour intact, without changing legacy path bytes.
   const number = pieces.some((piece) => piece.kind === 'arc') ? String : formatNumber
@@ -53,12 +53,12 @@ function subpathData(sp: Subpath): string {
   return d
 }
 
-export function pathData(subpaths: Subpath[]): string {
-  return subpaths.map(subpathData).join('')
+export function pathData(subpaths: Subpath[], defaultCornerRadius?: number): string {
+  return subpaths.map((sp) => subpathData(sp, defaultCornerRadius)).join('')
 }
 
 export function shapeAttributes(shape: Shape): Attr[] {
-  const attrs: Attr[] = [['d', pathData(shape.subpaths)]]
+  const attrs: Attr[] = [['d', pathData(shape.subpaths, shape.defaultCornerRadius)]]
   const { strokeWidth, linecap, linejoin } = shape.style
   if (strokeWidth !== undefined) attrs.push(['stroke-width', formatNumber(strokeWidth)])
   if (linecap !== undefined) attrs.push(['stroke-linecap', linecap])

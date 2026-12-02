@@ -1,4 +1,9 @@
-import { arcApex, radius, retainedPoint, roundedCornerShape } from '../test-fixtures/rounded-corner'
+import {
+  arcApex,
+  radius,
+  retainedPoint,
+  inheritedCornerShape,
+} from '../test-fixtures/rounded-corner'
 import { contentOfFirstBoard, workspaceWithShapes } from '../test-fixtures/artboard-workspace'
 import { describe, expect, it } from 'vitest'
 import { cutSelectedSegment, deleteSelectedNodes, translateNodes } from '../commands/nodes'
@@ -448,7 +453,7 @@ describe('node tool hover refresh after a doc change without pointer movement', 
 })
 
 it('outlines the clipped contour and routes arc presses to the corner, never to segment edits', () => {
-  const s = roundedCornerShape
+  const s = inheritedCornerShape
   const { store, tool } = setup([s], { shapeIds: [s.id], nodes: [] })
   const { doc } = store.getState()
   expect(selectionOutline(contentOfFirstBoard(doc), store.getState().selection)).toMatchObject([
@@ -478,5 +483,6 @@ it('outlines the clipped contour and routes arc presses to the corner, never to 
   tool.doubleClick(edge)
   const nodes = store.getState().doc.boards[0].shapes[0].subpaths[0].nodes
   expect(nodes[1].p).toEqual({ x: expect.closeTo(6), y: expect.closeTo(4) })
-  expect(nodes[2].cornerRadius).toBe(radius)
+  expect(nodes[2]).not.toHaveProperty('cornerRadius')
+  expect(store.getState().doc.boards[0].shapes[0].defaultCornerRadius).toBe(radius)
 })

@@ -20,7 +20,7 @@ This plan is an execution contract. Routine execution changes only task checkbox
 
 | Phase | Outcome                                                                       | Dependencies                           | Exit gate                                                                                                 |
 | ----- | ----------------------------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| 1     | Live line–line rounding, including new rectangles, inspector, and canvas drag | None                                   | Full existing regression suite, build and source checks, and user browser acceptance                      |
+| 1     | Live line–line rounding, including new rectangles, Shape defaults, Node overrides, and canvas drag | None                                   | Full existing regression suite, build and source checks, and user browser acceptance                      |
 | 2     | Live line–curve and curve–curve rounding through the same controls            | Phase 1 exit gate and PR 1 as the base | Full regression and build checks, plus user browser acceptance of curved joins and straight-corner parity |
 
 Delivery boundary: Phase 1 is PR 1; Phase 2 is PR 2. Steps are reviewable increments, not separate PRs. Keep the model/parser/transform changes in Step 1.1 together and the drawing, hit, and edit consumer switch in Step 1.3 together. Don't introduce user-authored radii before the consumer switch is complete.
@@ -47,8 +47,8 @@ Tasks:
 
 - [x] Run the focused command below before changes; note baseline failures separately if any.
 - [x] Add optional `cornerRadius` to the node and validate finite, nonnegative values at the document boundary. Keep radius-less documents compatible without inferring radii or rewriting old curves.
-- [x] Preserve requests in point mapping and source-node copies used by topology edits. Scale the request by the common absolute factor on uniform resize; otherwise retain it. Newly inserted nodes don't inherit a nearby corner's radius.
-- [x] Add compact coverage for a valid saved request, malformed radius data, and uniform versus one-axis scaling. Reuse legacy fixtures rather than adding a second document harness.
+- [x] Preserve requests in point mapping and source-node copies used by topology edits. Keep requests fixed under shape resize (canvas handles and sidebar sizes); scale requests only for artboard “Scale on resize”. Newly inserted nodes don't inherit a nearby corner's radius.
+- [x] Add compact coverage for a valid saved request, malformed radius data, and uniform, one-axis, and flipped shape scaling plus artboard keep/scale. Reuse legacy fixtures rather than adding a second document harness.
 - [x] Satisfy the verification and completion gate below, and record concise evidence.
 
 Verification: Run `pnpm test src/core/model.test.ts src/core/persistence.test.ts src/core/geometry/transform.test.ts src/core/commands/nodes.test.ts`. Expect radius-less documents to load, valid requests to survive round-trip, invalid values not to enter the model, and transforms to preserve or scale the request as specified. No browser check: nothing is exposed yet.
@@ -124,11 +124,36 @@ Verification:
 
 Completion gate: Numeric entry and the Rectangle creation path use the same live contract; the browser check shows edits persist and respect eligibility. Evidence: [evidence/step-1.4.md](evidence/step-1.4.md).
 
+### Step 1.4a — Set a Shape default and reset Node overrides
+
+Requirements / acceptance: R1, R2, R4–R8; AC10–AC11, with AC3, AC6–AC8 regression coverage.
+
+Depends on: Step 1.4 implementation and focused automated checks. Its pending user browser gate can be checked in the same session as 1.4a, but must be recorded separately; this step does not waive or replace it.
+
+Review boundary: Shape default and Node overrides before canvas radius drag. No rectangle factory change, no migration, and no new outline pipeline.
+
+Expected files: `src/core/model.ts`, `src/core/geometry/rounded-path.ts`, `src/core/geometry/transform.ts`, `src/core/commands/nodes.ts`, shape selection commands (following existing command conventions), relevant copy/break paths if they reconstruct shapes, and the Shape and Node sections under `src/components/properties-panel/`. Keep tests in existing core suites. Adjust evaluator callers only where needed to carry the owning shape default.
+
+Tasks:
+
+- [x] Store and validate the optional shape default; preserve it through persistence, source edits, copies, breaks, and transforms. Treat absent and zero defaults alike in the Shape inspector without migrating saved zeros and leave existing node data and rectangle construction unchanged.
+- [x] Resolve node override (including zero), then shape default, then zero in shared evaluation. Check drawing, previews, export, bounds, and hit/edit targets use that result without changing source ownership or eligibility.
+- [x] Add Shape entry and mixed-selection display, showing 0 for an absent default. Enter 0 to clear a nonzero default; no Shape Reset. Update Node display to show resolved requests and add eligible-only Reset; entering an inherited value still creates an explicit override. Use ordinary document history.
+- [x] Add compact core cases for precedence and eligibility, reset/history and invalid input, persistence, resize, and preservation through copying and breaking. Reuse an inherited-radius fixture to check shared consumer wiring rather than duplicating the existing outline suite.
+- [ ] Satisfy the verification and completion gate below, and record concise evidence.
+
+Verification:
+
+- Automated: `pnpm test src/core/model.test.ts src/core/persistence.test.ts src/core/geometry/rounded-path.test.ts src/core/geometry/transform.test.ts src/core/commands/commands.test.ts src/core/commands/nodes.test.ts src/core/serialize/index.test.ts src/core/geometry/bounds.test.ts src/core/geometry/hit.test.ts src/core/tools/nodeTool.test.ts src/core/tools/penTarget.test.ts`. Expect precedence, history, preservation and contour parity, with existing legacy regressions passing.
+- Manual (user, normal browser): On a new rectangle and another path with eligible and ineligible nodes, set a Shape radius, then set a different Node radius and an explicit zero. Change the Shape default and verify both overrides persist. Reset a node and verify it inherits; enter 0 to clear the Shape default and verify the remaining overrides stay put. Check mixed Shape defaults (absent and explicit zero must show 0 together without an undo step when re-entering 0), mixed Node requests and eligible-only edits, invalid entry, undo/redo, and reload. Spot-check fixed Shape and Node requests under uniform and one-axis resize via handles and sidebar sizes, copy/paste and break, visible bounds and hits, arc ownership and retained-edge editing, and copied SVG. No new browser automation.
+
+Completion gate: Focused tests pass and user browser results confirm AC10–AC11. Leave manual verification open if it has not passed; separately close the pending Step 1.4 browser gate before advancing to drag. Evidence: `evidence/step-1.4a.md` (create when there is a result or blocker).
+
 ### Step 1.5 — Drag a radius without touching Bézier handles
 
 Requirements / acceptance: R2, R4; AC4.
 
-Depends on: Step 1.4.
+Depends on: Step 1.4a completion, including Step 1.4 browser acceptance.
 
 Review boundary: Canvas handle, gesture and history. Use the inspector's radius recipe; don't add a second mutation path.
 
@@ -137,18 +162,18 @@ Expected files: `src/core/tools/nodeTool.ts`, `src/core/tools/types.ts`, `src/co
 Tasks:
 
 - [ ] Draw and hit a distinct radius control for an eligible selected corner, including when its request is zero. Keep original node and Bézier handle picking available.
-- [ ] Use the existing begin/update/commit/cancel flow. Drag updates the requested radius and previews the fit; a completed gesture is one undo entry and cancel restores the prior state. Respect clamping without replacing the request with the fitted value.
+- [ ] Use the existing begin/update/commit/cancel flow. Drag writes an explicit node override for the resolved request and previews the fit; a completed gesture is one undo entry and cancel restores the prior state (including inheritance if there was no override). Respect clamping without replacing the request with the fitted value.
 - [ ] Verify handle placement, path and inspector updates, and cancellation in the browser; reuse the existing Node tool transaction tests instead of adding browser automation.
 - [ ] Satisfy the verification and completion gate below, and record concise evidence.
 
 Verification:
 
 - Automated regression: `pnpm test src/core/tools/nodeTool.test.ts`; existing Node edit/drag history and cancel behavior remain intact.
-- Manual: In the Node tool, drag from a zero-radius corner through several values at normal and zoomed views. Check that the sidebar and curve follow and source nodes don't multiply. Release, undo once, redo once, then begin another drag and cancel. The final value is restored, and undo history still steps back past only the completed drag. Verify adjacent Bézier handles still work separately.
+- Manual: In the Node tool, drag from a zero-radius corner and from an inherited corner through several values at normal and zoomed views. Check that the sidebar and curve follow and source nodes don't multiply. Release, undo once, redo once, then begin another drag and cancel. The final value is restored, and undo history still steps back past only the completed drag. Verify adjacent Bézier handles still work separately.
 
 Completion gate: One gesture, one undo; cancellation adds none; live rounding remains usable via either control. Evidence: [evidence/step-1.5.md](evidence/step-1.5.md).
 
-Phase 1 exit gate: After Step 1.5, run `pnpm test`, `pnpm check`, `pnpm lint`, `pnpm format:check`, and `pnpm build`; all must succeed. With the built app or an approved running app, have the user round a new rectangle and a non-rectangle path, drag and undo, and confirm the request survives reload. Click the arc, try segment cut/insert on it, then insert on a retained edge and confirm the correct edge was edited. Copy SVG and compare the outline with the canvas. Compare uniform and width-only resize on live and pre-feature baked paths: live requests scale only uniformly, live arcs remain circular, and baked curves still stretch. Toggle a live rectangle node to an ineligible mode and then restore Straight; verify its original request takes effect again. Record this composed check in [evidence/step-1.5.md](evidence/step-1.5.md) before advancing or requesting approval to advance.
+Phase 1 exit gate: With Steps 1.4 and 1.4a browser gates recorded, after Step 1.5, run `pnpm test`, `pnpm check`, `pnpm lint`, `pnpm format:check`, and `pnpm build`; all must succeed. With the built app or an approved running app, have the user round a new rectangle and a non-rectangle path, drag an inherited corner and undo back to inheritance, and confirm the request survives reload. Click the arc, try segment cut/insert on it, then insert on a retained edge and confirm the correct edge was edited. Copy SVG and compare the outline with the canvas. Compare uniform, width-only, and flipped shape resizes (use handles and sidebar sizes where applicable) on live and pre-feature baked paths: both live requests stay fixed, live arcs remain circular and can clamp and recover, and baked curves still stretch. Check that only artboard resize with “Scale on resize” enabled scales both requests. Toggle a live rectangle node to an ineligible mode and then restore Straight; verify its original request takes effect again. Record this composed check in [evidence/step-1.5.md](evidence/step-1.5.md) before advancing or requesting approval to advance.
 
 ## Phase 2 — Corners adjoining curves
 
@@ -200,7 +225,7 @@ Verification: `pnpm test src/core/geometry/rounded-path.test.ts src/core/seriali
 
 Completion gate: Both curved join types use the existing path contract with stable, safe behavior as the source geometry changes. Evidence: [evidence/step-2.2.md](evidence/step-2.2.md).
 
-Phase 2 exit gate: After Step 2.2, run `pnpm test`, `pnpm check`, `pnpm lint`, `pnpm format:check`, and `pnpm build`; all must succeed. Have the user try both newly supported joins, including neighboring rounded corners sharing a curve. Confirm visual continuity during drag, editable source handles, expected undo and SVG output, and correct arc/retained-edge targets. Spot-check that an already-smooth Free join, a Smooth or Symmetric node, and an endpoint remain ineligible, and that a straight-sided rounded rectangle still behaves as in PR 1. Record the composed result in [evidence/step-2.2.md](evidence/step-2.2.md) before requesting acceptance.
+Phase 2 exit gate: After Step 2.2, run `pnpm test`, `pnpm check`, `pnpm lint`, `pnpm format:check`, and `pnpm build`; all must succeed. Have the user try both newly supported joins, including neighboring rounded corners sharing a curve. Confirm visual continuity during drag, editable source handles, expected undo and SVG output, and correct arc/retained-edge targets. Confirm Shape defaults apply to newly eligible curved joins with Node overrides, including zero, still taking precedence. Spot-check that an already-smooth Free join, a Smooth or Symmetric node, and an endpoint remain ineligible, and that a straight-sided rounded rectangle still behaves as in PR 1. Record the composed result in [evidence/step-2.2.md](evidence/step-2.2.md) before requesting acceptance.
 
 ## Final acceptance
 
@@ -213,8 +238,10 @@ Phase 2 exit gate: After Step 2.2, run `pnpm test`, `pnpm check`, `pnpm lint`, `
 | AC5                | 1.2, 2.2                                | Fit tests cover deterministic shared-edge limits, inward/outward turns, released room, and no overlapping trims.           | [1.2](evidence/step-1.2.md), [2.2](evidence/step-2.2.md)                              |
 | AC6                | 1.3 / Phase 1 exit; Phase 2 exit parity | Core composition and browser checks confirm visible/exported outline and correct arc and retained-edge targets.            | [1.3](evidence/step-1.3.md), [1.5](evidence/step-1.5.md), [2.2](evidence/step-2.2.md) |
 | AC7                | 1.3, 1.4                                | Legacy fixture output stays unchanged; new rounded rectangles have four source corners and live requests.                  | [1.3](evidence/step-1.3.md), [1.4](evidence/step-1.4.md)                              |
-| AC8                | 1.1 / Phase 1 exit                      | Transform test and visual resize comparison distinguish uniform, unequal-axis, and baked behavior.                         | [1.1](evidence/step-1.1.md), [1.5](evidence/step-1.5.md)                              |
+| AC8                | 1.1 / Phase 1 exit                      | Canvas and sidebar resize regressions and visual comparison check fixed requests, refitting, and baked behavior; artboard keep/scale remains distinct.                         | [1.1](evidence/step-1.1.md), [1.5](evidence/step-1.5.md)                              |
 | AC9                | 1.2 / Phase 1 exit, 2.2                 | Test and browser checks confirm a temporarily inactive or unfit radius is retained, and restored geometry can round again. | [1.2](evidence/step-1.2.md), [1.5](evidence/step-1.5.md), [2.2](evidence/step-2.2.md) |
+| AC10 | 1.4a | Default and override precedence, mixed state, zero entry, Node Reset, history, and reload. | `evidence/step-1.4a.md` |
+| AC11 | 1.4a / Phase 1 exit; Phase 2 exit parity | Resize, copy, and break preserve requests; shared consumers agree. | `evidence/step-1.4a.md`, [1.5](evidence/step-1.5.md), [2.2](evidence/step-2.2.md) |
 
 ## Rollback and recovery
 

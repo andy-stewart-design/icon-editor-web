@@ -79,7 +79,11 @@ function offset(p: Pt, u: Pt, distance: number): Pt {
 
 type LineJoin = Extract<ReturnType<typeof joinAt>, { kind: 'line-line' }>
 
-function lineCandidate(corner: PathNode, { a, b, sweep }: LineJoin) {
+export function resolveCornerRadius(node: PathNode, defaultCornerRadius?: number): number {
+  return node.cornerRadius ?? defaultCornerRadius ?? 0
+}
+
+function lineCandidate(corner: PathNode, { a, b, sweep }: LineJoin, requestedRadius: number) {
   const half = Math.abs(sweep) / 2
   const sin = Math.sin(half)
   const cos = Math.cos(half)
@@ -89,7 +93,6 @@ function lineCandidate(corner: PathNode, { a, b, sweep }: LineJoin) {
     x: -sin * a.unit.x - sign * cos * a.unit.y,
     y: -sin * a.unit.y + sign * cos * a.unit.x,
   }
-  const requestedRadius = corner.cornerRadius ?? 0
   const request = Number.isFinite(requestedRadius) && requestedRadius > 0 ? requestedRadius : 0
   return {
     desired: Math.min(request * trimPerRadius, a.length, b.length),
@@ -140,11 +143,13 @@ function lineCandidate(corner: PathNode, { a, b, sweep }: LineJoin) {
   }
 }
 
-export function evaluateRoundedSubpath(sp: Subpath) {
+export function evaluateRoundedSubpath(sp: Subpath, defaultCornerRadius?: number) {
   const segments = segmentsOf(sp)
   const candidates = sp.nodes.map((node, index) => {
     const join = joinAt(node, ...adjacent(segments, sp, index))
-    return join.kind === 'line-line' ? lineCandidate(node, join) : undefined
+    return join.kind === 'line-line'
+      ? lineCandidate(node, join, resolveCornerRadius(node, defaultCornerRadius))
+      : undefined
   })
   const trims = candidates.map((candidate) => candidate?.desired ?? 0)
   // Divide contested edges proportionally using the original local demands,

@@ -86,7 +86,11 @@ describe('loadDocument', () => {
   it('round-trips saved corner radius requests', async () => {
     const kv = new MemoryKV()
     const doc: typeof artboardWorkspace = JSON.parse(JSON.stringify(artboardWorkspace))
-    const [a, b] = doc.boards[0].shapes[0].subpaths[0].nodes
+    const [shape, zero] = doc.boards[0].shapes
+    shape.defaultCornerRadius = 3
+    zero.defaultCornerRadius = 0
+    expect(doc.boards[1].shapes[0]).not.toHaveProperty('defaultCornerRadius')
+    const [a, b] = shape.subpaths[0].nodes
     a.cornerRadius = 2.5
     b.cornerRadius = 0
     await saveDocument(kv, doc)

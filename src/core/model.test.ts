@@ -87,6 +87,15 @@ describe('workspace schema', () => {
     })
   })
 
+  it.each([-1, NaN, Infinity, '2', null])('rejects invalid shape default %s', (radius) => {
+    const doc: typeof artboardWorkspace = JSON.parse(JSON.stringify(artboardWorkspace))
+    Object.assign(doc.boards[0].shapes[0], { defaultCornerRadius: radius })
+    expect(parseIconDoc(doc)).toMatchObject({
+      kind: 'invalid',
+      reason: expect.stringContaining('.defaultCornerRadius:'),
+    })
+  })
+
   it('reports a newer version before validating', () => {
     expect(parseIconDoc({ version: 3 })).toEqual({ kind: 'newerVersion', version: 3 })
   })

@@ -1,4 +1,4 @@
-import { roundedCornerShape } from '../test-fixtures/rounded-corner'
+import { inheritedCornerShape, roundedCornerShape } from '../test-fixtures/rounded-corner'
 import { activeContent, createEditorStore } from '../store'
 import { artboardWorkspace } from '../test-fixtures/artboard-workspace'
 import { describe, expect, it } from 'vitest'
@@ -112,7 +112,7 @@ describe('serializeSvg', () => {
 })
 
 it('exports the clipped lines and circular arc through SVG and the shared content body', () => {
-  const input = svgWith([roundedCornerShape])
+  const input = svgWith([inheritedCornerShape])
   const path =
     '<path d="M0 10L7 2.9999999999999996A4.242640687119286 4.242640687119286 0 0 1 13 2.9999999999999996L20 10"/>'
   expect(serializeBody(input)).toBe(path)
