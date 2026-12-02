@@ -42,6 +42,15 @@ export function setArtboardScaleOnResize(scaleOnResize: boolean): Command {
   }
 }
 
+export function setArtboardClipToArtboard(clipToArtboard: boolean): Command {
+  return {
+    label: 'Clip to artboard',
+    recipe: (board) => {
+      board.clipToArtboard = clipToArtboard
+    },
+  }
+}
+
 export function resizeArtboard(size: number): Command {
   return {
     label: 'Resize artboard',

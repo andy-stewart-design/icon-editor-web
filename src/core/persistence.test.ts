@@ -72,6 +72,7 @@ describe('loadDocument', () => {
         linecap: legacyIconDoc.linecap,
         linejoin: legacyIconDoc.linejoin,
         scaleOnResize: false,
+        clipToArtboard: false,
         shapes: legacyIconDoc.shapes,
       },
     ])
@@ -107,11 +108,14 @@ describe('loadDocument', () => {
             ...board,
             ...stroke,
             scaleOnResize: artboardResizeMode === 'scale',
+            clipToArtboard: false,
           })),
         },
       })
       for (const [i, board] of result.doc.boards.entries()) {
-        expect(serializeSvg(board)).toBe(serializeSvg({ ...boards[i], ...stroke }))
+        expect(serializeSvg(board)).toBe(
+          serializeSvg({ ...boards[i], ...stroke, clipToArtboard: false }),
+        )
       }
       expect(kv.writes).toEqual([])
     },
@@ -124,7 +128,14 @@ describe('loadDocument', () => {
       ...artboardWorkspace,
       boards: [
         first,
-        { ...second, scaleOnResize: true, strokeWidth: 4, linecap: 'butt', linejoin: 'bevel' },
+        {
+          ...second,
+          scaleOnResize: true,
+          clipToArtboard: true,
+          strokeWidth: 4,
+          linecap: 'butt',
+          linejoin: 'bevel',
+        },
       ],
     }
     await saveDocument(kv, doc)
@@ -179,7 +190,9 @@ describe('loadDocument', () => {
       kv.data.set(docKey(legacy.id), legacy)
       const { doc } = await loadDocument(kv, now)
       expect(doc.boards[0].size).toBe(size)
-      expect(serializeSvg(contentOfFirstBoard(doc))).toBe(serializeSvg(legacy))
+      expect(serializeSvg(contentOfFirstBoard(doc))).toBe(
+        serializeSvg({ ...legacy, clipToArtboard: false }),
+      )
       expect(kv.writes).toEqual([])
       await saveDocument(kv, doc)
       expect(kv.writes).toEqual([docKey(legacy.id), CURRENT_KEY])

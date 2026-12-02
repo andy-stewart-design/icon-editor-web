@@ -34,7 +34,11 @@ export type PathShape = {
 export type Shape = PathShape // union kept for future widening
 
 export type StrokeDefaults = { strokeWidth: number; linecap: Linecap; linejoin: Linejoin }
-export type BoardContent = StrokeDefaults & { size: number; shapes: Shape[] }
+export type BoardContent = StrokeDefaults & {
+  size: number
+  shapes: Shape[]
+  clipToArtboard: boolean
+}
 export type Artboard = BoardContent & {
   scaleOnResize: boolean
   id: string
@@ -42,7 +46,7 @@ export type Artboard = BoardContent & {
   origin: Pt
 }
 export type IconDoc = { id: string; version: 3; boards: [Artboard, ...Artboard[]] }
-export type LegacyIconDoc = BoardContent & { id: string; version: 1 }
+export type LegacyIconDoc = Omit<BoardContent, 'clipToArtboard'> & { id: string; version: 1 }
 
 export const CURRENT_VERSION = 3
 
@@ -51,6 +55,7 @@ export const defaultArtboardProperties = () => ({
   linecap: 'round' as const,
   linejoin: 'round' as const,
   scaleOnResize: false,
+  clipToArtboard: false,
 })
 
 export function artboardFor(doc: IconDoc, id?: string): Artboard {
@@ -63,8 +68,9 @@ export function boardContent({
   strokeWidth,
   linecap,
   linejoin,
+  clipToArtboard,
 }: Artboard): BoardContent {
-  return { size, shapes, strokeWidth, linecap, linejoin }
+  return { size, shapes, strokeWidth, linecap, linejoin, clipToArtboard }
 }
 
 export type ParseResult =
@@ -205,6 +211,7 @@ export function parseIconDoc(input: unknown): ParseResult {
               size,
               shapes,
               ...legacyProperties,
+              clipToArtboard: false,
             },
           ],
         },
@@ -222,6 +229,10 @@ export function parseIconDoc(input: unknown): ParseResult {
       check(typeof board.name === 'string', 'board.name: expected string')
       checkPt(board.origin, 'board.origin')
       checkContent(board, 'board')
+      check(
+        board.clipToArtboard === undefined || typeof board.clipToArtboard === 'boolean',
+        'board.clipToArtboard: expected boolean',
+      )
       if (version === CURRENT_VERSION) {
         readStrokeDefaults(board, 'board')
         check(typeof board.scaleOnResize === 'boolean', 'board.scaleOnResize: expected boolean')
@@ -234,7 +245,9 @@ export function parseIconDoc(input: unknown): ParseResult {
     }
     const [first, ...rest] = (input as IconDoc).boards
     const migrateBoard = (board: Artboard) =>
-      legacyProperties ? { ...board, ...legacyProperties } : board
+      legacyProperties || board.clipToArtboard === undefined
+        ? { ...board, ...legacyProperties, clipToArtboard: board.clipToArtboard ?? false }
+        : board
     return {
       kind: 'ok',
       doc: {

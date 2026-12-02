@@ -39,8 +39,7 @@ export function boardForPress(state: EditorState, world: Pt, shift: boolean) {
     const shape =
       selection.shapeIds.length === 1 &&
       active.shapes.find(({ id }) => id === selection.shapeIds[0])
-    if (shape && idlePenTarget(shape, local, zoom, active.strokeWidth).kind !== 'empty')
-      return active
+    if (shape && idlePenTarget(shape, local, zoom, active).kind !== 'empty') return active
   }
   return boardAt(doc, world) ?? active
 }

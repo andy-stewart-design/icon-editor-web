@@ -253,12 +253,7 @@ export function createPenTool(
       if (context.mode === 'node' && !destination) {
         const shape = selectedShape()
         if (!shape) return
-        const target = idlePenTarget(
-          shape,
-          e.pt,
-          e.zoom,
-          activeContent(host.getState()).strokeWidth,
-        )
+        const target = idlePenTarget(shape, e.pt, e.zoom, activeContent(host.getState()))
         if (target.kind === 'blocked') return
         if (target.kind === 'insert') {
           const { hit } = target
@@ -456,12 +451,7 @@ export function createPenTool(
       const idleTarget =
         idleShape &&
         lastHover &&
-        idlePenTarget(
-          idleShape,
-          lastHover.pt,
-          lastHover.zoom,
-          activeContent(host.getState()).strokeWidth,
-        )
+        idlePenTarget(idleShape, lastHover.pt, lastHover.zoom, activeContent(host.getState()))
       const endpoint = destination?.endpoint ?? press?.start?.endpoint
       const closing = press?.closing === true
       const close = closeAnchor()

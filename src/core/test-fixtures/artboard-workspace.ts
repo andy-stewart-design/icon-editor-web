@@ -1,11 +1,4 @@
-import {
-  boardContent,
-  createDefaultDoc,
-  defaultArtboardProperties,
-  type IconDoc,
-  type PathShape,
-  type Pt,
-} from '../model'
+import { boardContent, createDefaultDoc, type IconDoc, type PathShape, type Pt } from '../model'
 
 export function workspaceWithShapes(shapes: PathShape[]): IconDoc {
   const doc = createDefaultDoc()
@@ -14,6 +7,14 @@ export function workspaceWithShapes(shapes: PathShape[]): IconDoc {
 }
 
 export const contentOfFirstBoard = (doc: IconDoc) => boardContent(doc.boards[0])
+
+const boardProperties = {
+  strokeWidth: 1.5,
+  linecap: 'round',
+  linejoin: 'round',
+  scaleOnResize: false,
+  clipToArtboard: false,
+} as const
 
 const line = (id: string, a: Pt, b: Pt): PathShape => ({
   id,
@@ -33,7 +34,7 @@ export const artboardWorkspace: IconDoc = {
   version: 3,
   boards: [
     {
-      ...defaultArtboardProperties(),
+      ...boardProperties,
       id: 'small',
       name: 'Small',
       size: 24,
@@ -44,7 +45,7 @@ export const artboardWorkspace: IconDoc = {
       ],
     },
     {
-      ...defaultArtboardProperties(),
+      ...boardProperties,
       id: 'large',
       name: 'Large',
       size: 32,

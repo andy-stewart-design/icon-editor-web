@@ -30,6 +30,7 @@ export default function ContentLayer({ doc, origin }: { doc: BoardContent; origi
     <svg
       ref={ref}
       className={s.content}
+      overflow={doc.clipToArtboard ? 'hidden' : 'visible'}
       viewBox={`0 0 ${doc.size} ${doc.size}`}
       style={{ left: screen.x, top: screen.y, width: px, height: px }}
     />

@@ -1,10 +1,10 @@
 import { segmentBetween } from '../geometry/segments'
 import { evaluateRoundedSubpath, retainedSegment } from '../geometry/rounded-path'
 import { formatNumber } from './format'
-import type { Pt, Shape, StrokeDefaults, Subpath } from '../model'
+import type { BoardContent, Pt, Shape, StrokeDefaults, Subpath } from '../model'
 
 // One square board, with paths in paint order and coordinates local to the board.
-export type SvgInput = StrokeDefaults & { size: number; shapes: readonly Shape[] }
+export type SvgInput = Omit<BoardContent, 'shapes'> & { shapes: readonly Shape[] }
 
 type Attr = [string, string]
 
@@ -86,6 +86,7 @@ export function serializeSvg(input: SvgInput): string {
     ['viewBox', `0 0 ${size} ${size}`],
     ...presentationAttributes(input),
   ]
+  if (!input.clipToArtboard) attrs.push(['overflow', 'visible'])
   const open = `<svg${attrString(attrs)}>`
   const paths = pathAttributes(input.shapes)
   if (paths.length === 0) return `${open}</svg>`

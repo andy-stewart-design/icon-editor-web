@@ -11,6 +11,7 @@ import {
   setArtboardLinejoin,
   setArtboardStrokeWidth,
   setArtboardScaleOnResize,
+  setArtboardClipToArtboard,
   validateArtboardSize,
   validateStrokeWidth,
   type Linecap,
@@ -118,6 +119,13 @@ export default function ArtboardSection() {
           checked={board.scaleOnResize}
           disabled={editing}
           onChange={(e) => store.dispatch(setArtboardScaleOnResize(e.target.checked))}
+        />
+
+        <Checkbox
+          label="Clip content"
+          checked={board.clipToArtboard}
+          disabled={editing}
+          onChange={(e) => store.dispatch(setArtboardClipToArtboard(e.target.checked))}
         />
 
         <NumberInput

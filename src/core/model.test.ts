@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createDefaultDoc, parseIconDoc } from './model'
+import { boardContent, createDefaultDoc, parseIconDoc } from './model'
+import { serializeSvg } from './serialize'
 import { artboardWorkspace } from './test-fixtures/artboard-workspace'
 
 const [small, large] = artboardWorkspace.boards
@@ -20,10 +21,25 @@ describe('workspace schema', () => {
           linecap: 'round',
           linejoin: 'round',
           scaleOnResize: false,
+          clipToArtboard: false,
           origin: { x: 0, y: 0 },
           shapes: [],
         },
       ],
+    })
+  })
+
+  it('defaults missing clipping settings to off and rejects non-booleans', () => {
+    const parsed = parseIconDoc(withBoards({ ...small, clipToArtboard: undefined }, large))
+    if (parsed.kind !== 'ok') throw new Error('expected a valid workspace')
+    expect(parsed.doc.boards[0].clipToArtboard).toBe(false)
+    const svg = serializeSvg(boardContent(parsed.doc.boards[0]))
+    expect(svg).toContain('overflow="visible"')
+    expect(svg).toBe(serializeSvg(boardContent(small)))
+    expect(parsed.doc.boards[1].clipToArtboard).toBe(false)
+    expect(parseIconDoc(withBoards({ ...small, clipToArtboard: 'false' }))).toEqual({
+      kind: 'invalid',
+      reason: 'board.clipToArtboard: expected boolean',
     })
   })
 

@@ -11,6 +11,7 @@ import {
   moveArtboard,
   renameArtboard,
 } from './artboards'
+import { setArtboardClipToArtboard } from './document'
 
 it('adds an empty board in the first free spot to the right without altering the source', () => {
   const store = createEditorStore(artboardWorkspace)
@@ -136,4 +137,31 @@ it('restores the starting layout without saving or recording a canceled or zero-
   expect(store.getState().doc).toBe(artboardWorkspace)
   expect(store.canUndo()).toBe(false)
   expect(saved).toHaveLength(0)
+})
+
+it('changes clipping and SVG overflow per board, with history and duplication', () => {
+  const store = createEditorStore(artboardWorkspace)
+  const [source, other] = artboardWorkspace.boards
+  const unclippedSvg = serializeSvg(boardContent(source))
+  expect(unclippedSvg).toContain('overflow="visible"')
+
+  store.dispatch(setArtboardClipToArtboard(true))
+  const clipped = store.getState()
+  expect(clipped.doc.boards[1]).toBe(other)
+  const clippedSvg = unclippedSvg.replace(' overflow="visible"', '')
+  expect(serializeSvg(boardContent(activeBoard(clipped)))).toBe(clippedSvg)
+  store.undo()
+  expect(activeBoard(store.getState()).clipToArtboard).toBe(false)
+  store.redo()
+  expect(activeBoard(store.getState()).clipToArtboard).toBe(true)
+
+  store.dispatch(duplicateArtboard(clipped.doc, source.id))
+  expect(serializeSvg(boardContent(activeBoard(store.getState())))).toBe(clippedSvg)
+  store.dispatch(setArtboardClipToArtboard(false))
+  expect(serializeSvg(boardContent(activeBoard(store.getState())))).toBe(unclippedSvg)
+  expect(store.getState().doc.boards[0].clipToArtboard).toBe(true)
+
+  const { doc, activeBoardId } = store.getState()
+  store.dispatch(addArtboard(doc, activeBoardId))
+  expect(activeBoard(store.getState()).clipToArtboard).toBe(false)
 })

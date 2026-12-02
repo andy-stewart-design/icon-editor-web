@@ -17,7 +17,8 @@ export function prepareArtboardInsertion(
   size: number,
   shapes: Artboard['shapes'],
   label: string,
-  properties: StrokeDefaults & Pick<Artboard, 'scaleOnResize'> = defaultArtboardProperties(),
+  properties: StrokeDefaults &
+    Pick<Artboard, 'scaleOnResize' | 'clipToArtboard'> = defaultArtboardProperties(),
 ) {
   const active = artboardFor(doc, activeId)
   const gap = 8
@@ -31,12 +32,13 @@ export function prepareArtboardInsertion(
     if (x + size + gap <= board.origin.x) break
     x = Math.max(x, board.origin.x + board.size + gap)
   }
-  const { strokeWidth, linecap, linejoin, scaleOnResize } = properties
+  const { strokeWidth, linecap, linejoin, scaleOnResize, clipToArtboard } = properties
   const board: Artboard = {
     strokeWidth,
     linecap,
     linejoin,
     scaleOnResize,
+    clipToArtboard,
     id: newId(),
     name,
     size,

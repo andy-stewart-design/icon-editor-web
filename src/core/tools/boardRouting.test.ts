@@ -7,14 +7,14 @@ import { boardAt, paintedShapeAt, prepareToolPress } from './boardRouting'
 import { createLineTool } from './lineTool'
 import { createNodeTool } from './nodeTool'
 import { createPenTool } from './penTool'
-import { createSelectTool } from './selectTool'
+import { createSelectTool, shapesInRect } from './selectTool'
 import { buildSnapFn } from './snapFn'
 import type { Tool } from './types'
 
 const [small, large] = artboardWorkspace.boards
 
-function setup() {
-  const store = createEditorStore(artboardWorkspace)
+function setup(doc = artboardWorkspace) {
+  const store = createEditorStore(doc)
   store.setUi({ viewport: { zoom: 16, panX: 200, panY: 19 } })
   const screen = (world: Pt) => docToScreen(store.getState().ui.viewport, world)
   const event = (world: Pt) => {
@@ -54,6 +54,20 @@ describe('board routing', () => {
     click(tool, { x: 10, y: 11 })
     expect(store.getState().activeBoardId).toBe(small.id)
     expect(store.getState().selection.shapeIds).toEqual([])
+  })
+
+  it('does not pick clipped overflow outside a board but still picks inside its edge', () => {
+    const doc = {
+      ...artboardWorkspace,
+      boards: [small, { ...large, clipToArtboard: true }],
+    } satisfies typeof artboardWorkspace
+    expect(paintedShapeAt(doc, { x: 7, y: 21.5 }, 16)).toBeUndefined()
+    expect(paintedShapeAt(doc, { x: large.origin.x - 0.1, y: 21.5 }, 16)).toBeUndefined()
+    expect(paintedShapeAt(doc, { x: large.origin.x + 0.1, y: 21.5 }, 16)?.shapeId).toBe(
+      'large-overflow',
+    )
+    expect(shapesInRect(doc.boards[1], { x: -3, y: 14, w: 2, h: 2 })).toEqual([])
+    expect(shapesInRect(doc.boards[1], { x: -3, y: 14, w: 4, h: 2 })).toEqual(['large-overflow'])
   })
 
   it('uses the last rendered board for overlapping interiors and strokes', () => {
@@ -149,13 +163,31 @@ describe('board routing', () => {
     ])
   })
 
-  it('resumes a selected overflowing endpoint and keeps the attachment on its owner', () => {
-    const { store, click } = setup()
+  it.each([true, false])('routes Node Pen segment presses with clipping %s', (clipToArtboard) => {
+    const { store, click } = setup({
+      ...artboardWorkspace,
+      boards: [small, { ...large, clipToArtboard }],
+    })
+    store.activateBoard(large.id)
+    store.setSelection({ shapeIds: ['large-overflow'], nodes: [] })
+    store.setUi({ activeTool: 'pen', mode: 'node' })
+    click(createPenTool(store, { mode: 'node' }), { x: 7, y: 21.5 })
+    expect(store.getState().activeBoardId).toBe(clipToArtboard ? small.id : large.id)
+    expect(store.getState().doc.boards[1].shapes[0].subpaths[0].nodes).toHaveLength(
+      clipToArtboard ? 2 : 3,
+    )
+  })
+
+  it('resumes an overflowing endpoint overlay on its clipped owner', () => {
+    const { store, click } = setup({
+      ...artboardWorkspace,
+      boards: [small, { ...large, clipToArtboard: true }],
+    })
     store.activateBoard(large.id)
     store.setSelection({ shapeIds: ['large-overflow'], nodes: [] })
     store.setUi({ activeTool: 'pen', mode: 'node' })
     const tool = createPenTool(store, { mode: 'node' })
-    click(tool, { x: 4.25, y: 21.5 }) // endpoint painted inside Small
+    click(tool, { x: 4.25, y: 21.5 }) // endpoint overlay inside Small
     click(tool, { x: 3.25, y: 27.5 })
     expect(store.getState().activeBoardId).toBe(large.id)
     expect(store.getState().doc.boards[0]).toBe(small)

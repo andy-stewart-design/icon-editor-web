@@ -42,7 +42,7 @@ export const legacyIconDoc = {
   ],
 } satisfies LegacyIconDoc
 
-export const legacyIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter">
+export const legacyIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter" overflow="visible">
   <path d="M-4 8C1 -6 30 4 36 22"/>
   <path d="M3 5L14 5L14 18Z" stroke-width="4" stroke-linecap="square" stroke-linejoin="bevel"/>
 </svg>`
