@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+  type RefObject,
+} from 'react'
 import {
   DRAG_THRESHOLD_PX,
   docToScreen,
@@ -151,7 +159,13 @@ export default function ArtboardLabels({
             type="button"
             className={s.boardLabel}
             aria-pressed={board.id === activeId}
-            style={{ left: x, top: y }}
+            style={
+              {
+                left: x,
+                top: y,
+                '--board-width': `${board.size * viewport.zoom}px`,
+              } as CSSProperties
+            }
             onClick={(e) => {
               // Pointer activation happens on press; keyboard activation arrives as a zero-detail click.
               if (e.detail === 0) store.activateBoard(board.id)
