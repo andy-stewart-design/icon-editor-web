@@ -55,3 +55,22 @@
 .canvas[data-board-drag] .boardLabel {
   cursor: grabbing;
 }
+
+.canvas[data-region-zoom='held']:not([data-drawing], [data-board-drag], [data-pan]),
+.canvas[data-region-zoom='drag'] {
+  cursor: zoom-in;
+}
+
+.canvas[data-region-zoom]:not([data-drawing], [data-board-drag], [data-pan]) .boardLabel {
+  cursor: inherit;
+}
+
+.regionZoomOverlay {
+  z-index: 2;
+
+  rect {
+    fill: rgb(37 99 235 / 10%);
+    stroke: #2563eb;
+    stroke-dasharray: 4 3;
+  }
+}

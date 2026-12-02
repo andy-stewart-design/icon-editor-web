@@ -297,7 +297,8 @@ export function useToolInput(): ToolInput {
         bump()
       },
       onPointerMove(e) {
-        if (e.currentTarget.dataset.boardDrag) return
+        if (e.currentTarget.dataset.boardDrag || e.currentTarget.dataset.regionZoom === 'drag')
+          return
         const tool = toolRef.current
         const g = gestureRef.current
         // Plain moves (no press) reach only tools with a hover method: the select highlight and the pen rubber band.
@@ -316,7 +317,8 @@ export function useToolInput(): ToolInput {
         bump()
       },
       onPointerLeave(e) {
-        if (e.currentTarget.dataset.boardDrag) return
+        if (e.currentTarget.dataset.boardDrag || e.currentTarget.dataset.regionZoom === 'drag')
+          return
         hoverRef.current = null
         setHoverPosition(null)
         if (gestureRef.current) return

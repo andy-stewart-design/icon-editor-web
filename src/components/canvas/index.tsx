@@ -16,7 +16,7 @@ import s from './styles.module.css'
 export default function Canvas({ shellRef }: { shellRef: RefObject<HTMLElement | null> }) {
   const store = useEditorStore()
   const ref = useRef<HTMLDivElement>(null)
-  useViewportInput(ref, shellRef)
+  const zoomRegion = useViewportInput(ref, shellRef)
   // Tool handlers coexist with the viewport handlers: viewport pan takes the pointer when it starts first.
   const tools = useToolInput()
   const doc = useEditor((st) => st.doc)
@@ -95,6 +95,11 @@ export default function Canvas({ shellRef }: { shellRef: RefObject<HTMLElement |
           <NodeOverlay />
           <ToolOverlay primitives={tools.primitives} />
           <ArtboardLabels canvasRef={ref} />
+          {zoomRegion && (
+            <svg className={`${s.overlay} ${s.regionZoomOverlay}`} aria-hidden="true">
+              <rect {...zoomRegion} />
+            </svg>
+          )}
         </>
       )}
     </div>

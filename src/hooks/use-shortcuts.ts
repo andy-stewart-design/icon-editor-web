@@ -23,7 +23,7 @@ import {
   type EditorStore,
   type NudgeDir,
 } from '../core'
-import { isActivatable, isEditable } from './editable'
+import { isActivatable, isEditable, isKeyboardWidget } from './editable'
 import { useEditorStore } from './use-editor'
 
 // Single source of truth for the app-wide keyboard shortcuts (spec R25, "Keyboard shortcuts").
@@ -89,13 +89,7 @@ const flip = (axis: 'h' | 'v'): Binding => ({
 })
 
 // Let focus-managed widgets handle typeahead and their own keyboard commands.
-const zoomKeyAvailable = (_state: Context, e: KeyboardEvent) =>
-  !(
-    e.target instanceof HTMLElement &&
-    e.target.closest(
-      '[data-editor-portal], [role="combobox"], [role="listbox"], [role="menu"], [role="menubar"], [role="tree"], [role="grid"], [role="tablist"], [role="radiogroup"]',
-    )
-  )
+const zoomKeyAvailable = (_state: Context, e: KeyboardEvent) => !isKeyboardWidget(e.target)
 const zoomKey = { cmd: 'optional', when: zoomKeyAvailable } as const
 
 const ZOOM_STEP = 1.25

@@ -15,6 +15,7 @@ import {
   type Pt,
   type Transaction,
 } from '../../core'
+import { isPlainZ } from '../../hooks/region-zoom'
 import { useEditor, useEditorStore } from '../../hooks/use-editor'
 import { snapArtboard, type ArtboardGuide } from '../../core/artboard-snap'
 import s from './styles.module.css'
@@ -105,7 +106,8 @@ export default function ArtboardLabels({
     }
     const keydown = (e: KeyboardEvent) => {
       updateModifier(e)
-      if (!drag.current || ['Shift', 'Control', 'Alt', 'Meta', ' '].includes(e.key)) return
+      if (!drag.current || isPlainZ(e) || ['Shift', 'Control', 'Alt', 'Meta', ' '].includes(e.key))
+        return
       cancel()
       if (e.key === 'Escape') {
         e.preventDefault()

@@ -9,3 +9,9 @@ export const isEditable = (target: EventTarget | null): boolean =>
 const ACTIVATABLE_TAGS = new Set(['BUTTON', 'A', 'SELECT'])
 export const isActivatable = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && ACTIVATABLE_TAGS.has(target.tagName)
+
+export const isKeyboardWidget = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  !!target.closest(
+    '[data-editor-portal], [role="combobox"], [role="listbox"], [role="menu"], [role="menubar"], [role="tree"], [role="grid"], [role="tablist"], [role="radiogroup"]',
+  )
