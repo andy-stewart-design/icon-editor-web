@@ -34,7 +34,6 @@ export type NodePanelState = {
   mode: NodePanelMode | 'mixed'
   hasCornerRadiusOverride: boolean
   cornerRadius: number | 'mixed' | undefined
-  hasUnsupportedCurve: boolean
 }
 
 const EPS = 1e-6
@@ -359,7 +358,6 @@ export function nodePanelState(doc: BoardContent, sel: Selection): NodePanelStat
     vals.every((v) => Math.abs(v - vals[0]) < EPS) ? vals[0] : 'mixed'
   const modes = picked.map((r) => nodePanelMode(r.node))
   const requests: number[] = []
-  let hasUnsupportedCurve = false
   let hasCornerRadiusOverride = false
   for (const { node, subpath, shape } of picked) {
     const kind = classifyCorner(subpath, subpath.nodes.indexOf(node))
@@ -367,13 +365,11 @@ export function nodePanelState(doc: BoardContent, sel: Selection): NodePanelStat
       requests.push(resolveCornerRadius(node, shape.defaultCornerRadius))
       hasCornerRadiusOverride ||= node.cornerRadius !== undefined
     }
-    if (kind === 'unsupported-curve') hasUnsupportedCurve = true
   }
   return {
     count: picked.length,
     hasCornerRadiusOverride,
     cornerRadius: requests.some((r) => r !== requests[0]) ? 'mixed' : requests.at(0),
-    hasUnsupportedCurve,
     x: axis(picked.map((r) => r.node.p.x)),
     y: axis(picked.map((r) => r.node.p.y)),
     mode: modes.every((m) => m === modes[0]) ? modes[0] : 'mixed',

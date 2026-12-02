@@ -58,13 +58,7 @@ describe('rounded subpaths', () => {
     expect(original.pieces.map((p) => p.kind)).toEqual(['retained', 'arc', 'retained'])
     sp.nodes[0].hOut = { x: 1, y: 2 }
     sp.nodes[2].hIn = { x: 4, y: 3 }
-    expect(classifyCorner(sp, 1)).toBe('unsupported-curve')
-    expect(evaluateRoundedSubpath(sp).pieces[0]).toMatchObject({
-      kind: 'retained',
-      t0: 0,
-      t1: 1,
-      source: { straight: false, c1: { x: 1, y: 2 } },
-    })
+    expect(classifyCorner(sp, 1)).toBe('curve-curve')
     delete sp.nodes[2].hIn
     delete sp.nodes[0].hOut
     for (const mode of ['smooth', 'symmetric'] as const) {
@@ -313,4 +307,125 @@ it('shares the cubic and a neighboring straight edge without overlapping trims',
   expect(evaluateRoundedSubpath(sp).corners[0].fittedRadius).toBeGreaterThan(
     outline.corners[0].fittedRadius,
   )
+})
+
+it('fits two cubic sides in either order and budgets their shared cubic together', () => {
+  const sp = path([
+    [0, 20],
+    [0, 0],
+    [20, 0],
+    [20, 20],
+  ])
+  sp.nodes[1].hIn = { x: -1, y: 7 }
+  sp.nodes[1].hOut = { x: 7, y: 0.2 }
+  sp.nodes[2].hIn = { x: 13, y: 0.2 }
+  sp.nodes[2].hOut = { x: 21, y: 7 }
+  const reverse = {
+    ...sp,
+    nodes: [...sp.nodes].reverse().map((n) => ({ ...n, hIn: n.hOut, hOut: n.hIn })),
+  }
+  const saved = JSON.stringify(sp)
+  for (const request of [2, 100]) {
+    const forward = evaluateRoundedSubpath(sp, request)
+    for (const subpath of [sp, reverse]) {
+      expect(classifyCorner(subpath, 1)).toBe('curve-curve')
+      const outline = evaluateRoundedSubpath(subpath, request)
+      expect(evaluateRoundedSubpath(subpath, request)).toEqual(outline)
+      const [first, a, shared, b, last] = outline.pieces
+      if (
+        first.kind !== 'retained' ||
+        a.kind !== 'arc' ||
+        shared.kind !== 'retained' ||
+        b.kind !== 'arc' ||
+        last.kind !== 'retained'
+      )
+        throw new Error('expected two arcs separated by a retained cubic')
+      expect(shared.t0).toBeGreaterThan(0)
+      expect(shared.t1).toBeLessThan(1)
+      expect(shared.t1).toBeGreaterThan(shared.t0)
+      for (const [before, arc, after] of [
+        [first, a, shared],
+        [shared, b, last],
+      ] as const) {
+        const match = forward.pieces.find((p) => p.kind === 'arc' && p.cornerId === arc.cornerId)
+        if (match?.kind !== 'arc') throw new Error('missing corresponding arc')
+        closePoint(arc.center, match.center)
+        expect(arc.radius).toBeGreaterThan(0)
+        if (request === 2) expect(arc.radius).toBe(2)
+        else expect(arc.radius).toBeLessThan(request)
+        for (const [piece, t, contact] of [
+          [before, before.t1, arc.start],
+          [after, after.t0, arc.end],
+        ] as const) {
+          closePoint(evalSegment(piece.source, t), contact)
+          const d = toBezier(piece.source).derivative(t)
+          const k = (Math.sign(arc.sweep) * arc.radius) / Math.hypot(d.x, d.y)
+          closePoint(arc.center, { x: contact.x - k * d.y, y: contact.y + k * d.x })
+        }
+      }
+    }
+  }
+  expect(JSON.stringify(sp)).toBe(saved)
+  const crowded = evaluateRoundedSubpath(sp, 100)
+  sp.nodes[2].cornerRadius = 0
+  const released = evaluateRoundedSubpath(sp, 100)
+  expect(released.corners[0].fittedRadius).toBeGreaterThan(crowded.corners[0].fittedRadius)
+  expect(released.corners[0].requestedRadius).toBe(100)
+  expect(released.corners[1].fittedRadius).toBe(0)
+})
+
+it('keeps an unrepresentable curved request sharp and excludes a smooth Free join', () => {
+  const x = 1e15
+  const sp = path([
+    [x - 20, x],
+    [x, x, 0.001],
+    [x, x + 20],
+  ])
+  sp.nodes[1].hIn = { x: x - 7, y: x - 1 }
+  sp.nodes[1].hOut = { x: x + 1, y: x + 7 }
+  expect(classifyCorner(sp, 1)).toBe('curve-curve')
+  const unfit = evaluateRoundedSubpath(sp)
+  expect(unfit.corners).toMatchObject([{ requestedRadius: 0.001, fittedRadius: 0 }])
+  expect(unfit.pieces).toMatchObject([
+    { kind: 'retained', start: sp.nodes[0].p, end: sp.nodes[1].p, t0: 0, t1: 1 },
+    { kind: 'retained', start: sp.nodes[1].p, end: sp.nodes[2].p, t0: 0, t1: 1 },
+  ])
+  sp.nodes[1].hOut = { x: x + 7, y: x + 1 }
+  expect(classifyCorner(sp, 1)).toBe('none')
+  expect(evaluateRoundedSubpath(sp, 10).corners).toEqual([])
+  expect(sp.nodes[1].cornerRadius).toBe(0.001)
+})
+
+it('clamps an isolated cubic pair without snapping back as the requested radius increases', () => {
+  const sp = path([
+    [24.3, -9.2],
+    [38, -27],
+    [48.7, -9.2],
+  ])
+  sp.nodes[1].hIn = { x: 26.3, y: -17.9 }
+  sp.nodes[1].hOut = { x: 52.2, y: -15.3 }
+  let previous = [0, 0, 0]
+  for (const request of [...Array.from({ length: 81 }, (_, i) => 8 + i / 10), 100, 1000]) {
+    const { pieces } = evaluateRoundedSubpath(sp, request)
+    const [before, arc, after] = pieces
+    if (before?.kind !== 'retained' || arc?.kind !== 'arc' || after?.kind !== 'retained')
+      throw new Error(`missing fillet at ${request}`)
+    const fit = [arc.radius, 1 - before.t1, after.t0]
+    fit.forEach((value, i) =>
+      expect(value + 1e-10, `request ${request}`).toBeGreaterThanOrEqual(previous[i]),
+    )
+    expect(arc.radius).toBeLessThanOrEqual(request)
+    if (request <= 11.4) expect(arc.radius).toBe(request)
+    if (request >= 100) expect(fit).toEqual(previous)
+    for (const [piece, t, contact] of [
+      [before, before.t1, arc.start],
+      [after, after.t0, arc.end],
+    ] as const) {
+      closePoint(evalSegment(piece.source, t), contact)
+      const d = toBezier(piece.source).derivative(t)
+      const k = (Math.sign(arc.sweep) * arc.radius) / Math.hypot(d.x, d.y)
+      closePoint(arc.center, { x: contact.x - k * d.y, y: contact.y + k * d.x })
+    }
+    previous = fit
+  }
 })

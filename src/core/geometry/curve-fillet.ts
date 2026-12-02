@@ -137,3 +137,204 @@ export function curveFillet(curve: Segment, curveOutgoing: boolean, lineOut: Pt)
     return { arc, info, trim: best.trim, curveT: lo }
   }
 }
+
+// Parameterize each cubic outward from the join, with the anchor as origin.
+function cubicSide(seg: Segment, outgoing: boolean, outward: Pt) {
+  const [anchor, near, far, end] = outgoing
+    ? [seg.from.p, seg.c1, seg.c2, seg.to.p]
+    : [seg.to.p, seg.c2, seg.c1, seg.from.p]
+  const p2 = sub(far, anchor)
+  const d0 = sub(near, anchor)
+  const d1 = sub(p2, d0)
+  const d2 = sub(sub(end, anchor), p2)
+  return (t: number) => {
+    const a = mix(d0, d1, t)
+    const next = mix(d1, d2, t)
+    const b = mix(a, next, t)
+    // Reject prefixes that could turn back, pass a cusp, or reach a remote
+    // branch. These are the derivative controls of the entire trimmed prefix.
+    for (const d of [d0, a, b]) {
+      const size = length(d)
+      if (size !== 0 && !(dot(d, outward) > size * 0.707)) return
+    }
+    const velocity = direction(zero, b)
+    if (!velocity) return
+    return { p: scale(add(add(d0, a), b), t), velocity, delta: sub(next, a) }
+  }
+}
+
+export function cubicPairFillet(incoming: Segment, outgoing: Segment, u: Pt, v: Pt, sweep: number) {
+  const corner = incoming.to
+  const sign = Math.sign(sweep)
+  const trimPerRadius = Math.tan(Math.abs(sweep) / 2)
+  const sides = [cubicSide(incoming, false, scale(u, -1)), cubicSide(outgoing, true, v)] as const
+  const resolution = 16 * Number.EPSILON * Math.max(Math.abs(corner.p.x), Math.abs(corner.p.y))
+  return (request: number, maxIn: number, maxOut: number) => {
+    if (!(request > resolution && maxIn > 0 && maxOut > 0)) return
+    // Find a conservative local parameter box, also bounded by the shared
+    // budget. A valid derivative cone on a prefix implies it on its subprefixes.
+    const caps = [maxIn, maxOut].map((cap, i) => {
+      if (sides[i](cap)) return cap
+      let lo = 0
+      let hi = cap
+      for (let j = 0; j < 24; j++) {
+        const mid = (lo + hi) / 2
+        if (sides[i](mid)) lo = mid
+        else hi = mid
+      }
+      return lo
+    })
+    const reach = caps.map((t, i) => length(sides[i](t)?.p ?? zero))
+    const limit = 2 * (Math.min(...reach) / trimPerRadius)
+    const target = Math.min(request, limit)
+    if (!(target > resolution)) return
+
+    // Solve equality of the two signed normal offsets in units of radius.
+    function solve(radius: number, previous?: { incoming: number; outgoing: number }) {
+      const offsetAt = (t: number, i: number) => {
+        const sample = sides[i](t)
+        if (!sample || !(t > 0 && t <= caps[i])) return
+        const { p, velocity, delta } = sample
+        const { unit, length: speed } = velocity
+        const side = i === 0 ? -sign : sign
+        const factor =
+          1 -
+          (2 / 3) *
+            side *
+            (radius / speed) *
+            cross(unit, { x: delta.x / speed, y: delta.y / speed })
+        // Do not use a folded normal offset or a stationary contact.
+        if (!(factor > 1e-8 && Number.isFinite(factor))) return
+        const center = add({ x: p.x / radius, y: p.y / radius }, scale(left(unit), side))
+        return { p, center, unit, speed: 3 * (speed / radius) * factor }
+      }
+      const floor = previous ? [previous.incoming, previous.outgoing] : [0, 0]
+      let ts = previous
+        ? floor
+        : caps.map((cap, i) => {
+            let lo = 0
+            let hi = cap
+            const distance = Math.min(radius * trimPerRadius, reach[i])
+            for (let j = 0; j < 52; j++) {
+              const mid = (lo + hi) / 2
+              if (length(sides[i](mid)?.p ?? zero) < distance) lo = mid
+              else hi = mid
+            }
+            return hi
+          })
+      let a = offsetAt(ts[0], 0)
+      let b = offsetAt(ts[1], 1)
+      for (let iteration = 0; iteration < 20 && a && b; iteration++) {
+        const error = sub(a.center, b.center)
+        const norm = length(error)
+        const tangent = scale(a.unit, -1)
+        const turn = Math.atan2(cross(tangent, b.unit), dot(tangent, b.unit))
+        if (norm <= 1e-12) {
+          if (!(sign * turn > 1e-7 && Math.abs(turn) < Math.PI - 1e-7 && 1 - ts[0] < 1)) break
+          const start = add(corner.p, a.p)
+          const end = add(corner.p, b.p)
+          const center = add(corner.p, scale(a.center, radius))
+          const angle = Math.atan2(-sign * tangent.x, sign * tangent.y) + turn / 2
+          const handle = add(center, scale({ x: Math.cos(angle), y: Math.sin(angle) }, radius))
+          if (
+            !(Math.min(length(a.p), length(b.p), length(sub(end, start))) > resolution) ||
+            ![start, end, center, handle].every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))
+          )
+            break
+          // Validate the normals again after translating back; adding a large
+          // document origin can quantize an otherwise valid local circle.
+          if (
+            ![
+              [start, tangent],
+              [end, b.unit],
+            ].every(([point, unit]) => {
+              const d = sub(center, point)
+              return (
+                length(sub({ x: d.x / radius, y: d.y / radius }, scale(left(unit), sign))) <= 1e-7
+              )
+            })
+          )
+            break
+          const offset = direction(corner.p, handle)
+          return {
+            incoming: ts[0],
+            outgoing: ts[1],
+            arc: {
+              kind: 'arc',
+              cornerId: corner.id,
+              start,
+              end,
+              center,
+              radius,
+              sweep: turn,
+            } satisfies CornerArc,
+            info: {
+              cornerId: corner.id,
+              requestedRadius: request,
+              fittedRadius: radius,
+              handle,
+              handleDirection: offset?.unit ?? zero,
+              handleDistancePerRadius: (offset?.length ?? 0) / radius,
+            } satisfies CornerFit,
+          }
+        }
+        const det = cross(a.unit, b.unit)
+        if (!(Math.abs(det) > 1e-8 && a.speed > 0 && b.speed > 0)) break
+        const dt = [-cross(error, b.unit) / det / a.speed, cross(a.unit, error) / det / b.speed]
+        let improved = false
+        for (let step = 1; step >= 1 / 128; step /= 2) {
+          const next = ts.map((t, i) => t + step * dt[i])
+          if (next.some((t, i) => t < floor[i])) continue
+          const na = offsetAt(next[0], 0)
+          const nb = offsetAt(next[1], 1)
+          if (!na || !nb || !(length(sub(na.center, nb.center)) < norm)) continue
+          ts = next
+          a = na
+          b = nb
+          improved = true
+          break
+        }
+        if (!improved) break
+      }
+    }
+
+    // Start near the join and grow along the same branch. Checkpoints are
+    // based on the geometry, not fractions of the slider request. If the
+    // next step leaves the safe branch, narrow that interval from below.
+    let lo = 0
+    let best: ReturnType<typeof solve>
+    let next = Math.min(limit, Math.max(2 * resolution, limit / 1024))
+    for (let i = 0; i < 40; i++) {
+      if (target < next) {
+        const exact = solve(target, best)
+        if (exact) return exact
+      } else {
+        const fit = solve(next, best)
+        if (!fit) break
+        best = fit
+        lo = next
+        if (next === target) return best
+        next = Math.min(limit, next * 1.25)
+        continue
+      }
+      break
+    }
+    // Refine the same checkpoint interval for oversized requests so the
+    // plateau doesn't depend on the request. Keep a seed below the target
+    // in case a smaller continuation step lets us reach it after all.
+    let lower = best
+    let hi = next
+    for (let i = 0; i < 40; i++) {
+      const mid = lo + (hi - lo) / 2
+      if (!(mid > Math.max(lo, resolution) && mid < hi)) break
+      const fit = solve(mid, best)
+      if (fit) {
+        best = fit
+        lo = mid
+        if (mid <= target) lower = fit
+      } else hi = mid
+    }
+    if (lo <= target) return best
+    return solve(target, lower) ?? lower
+  }
+}

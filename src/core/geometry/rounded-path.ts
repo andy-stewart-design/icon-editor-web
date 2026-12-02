@@ -1,4 +1,4 @@
-import { curveFillet, endpointDirection } from './curve-fillet'
+import { cubicPairFillet, curveFillet, endpointDirection } from './curve-fillet'
 import type { PathNode, Pt, Subpath } from '../model'
 import { segmentsOf, straightSourceT, toBezier, type Segment } from './segments'
 
@@ -15,7 +15,8 @@ function joinAt(corner: PathNode | undefined, incoming?: Segment, outgoing?: Seg
   const sweep = Math.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y)
   const turn = Math.abs(sweep)
   if (turn <= ANGLE_EPSILON || Math.PI - turn <= ANGLE_EPSILON) return { kind: 'none' } as const
-  if (!incoming.straight && !outgoing.straight) return { kind: 'unsupported-curve' } as const
+  if (!incoming.straight && !outgoing.straight)
+    return { kind: 'curve-curve', incoming, outgoing, u, v, sweep } as const
   if (!incoming.straight || !outgoing.straight) {
     const curveOutgoing = incoming.straight
     return {
@@ -41,7 +42,7 @@ export function classifyCorner(sp: Subpath, nodeIndex: number) {
 }
 
 export function isRoundableCorner(kind: ReturnType<typeof classifyCorner>) {
-  return kind === 'line-line' || kind === 'line-curve'
+  return kind !== 'none'
 }
 
 export type RetainedPiece = {
@@ -193,6 +194,46 @@ function curveCandidate(
   }
 }
 
+function cubicPairCandidate(
+  node: PathNode,
+  join: Extract<ReturnType<typeof joinAt>, { kind: 'curve-curve' }>,
+  radius: number,
+) {
+  const request = Number.isFinite(radius) && radius > 0 ? radius : 0
+  const { incoming, outgoing, u, v, sweep } = join
+  const solve = cubicPairFillet(incoming, outgoing, u, v, sweep)
+  const desired = solve(request, 1, 1)
+  return {
+    incoming: desired?.incoming ?? 0,
+    outgoing: desired?.outgoing ?? 0,
+    fit(incomingScale: number, outgoingScale: number) {
+      const fit =
+        !desired || (incomingScale === 1 && outgoingScale === 1)
+          ? desired
+          : solve(
+              desired.arc.radius,
+              desired.incoming * incomingScale,
+              desired.outgoing * outgoingScale,
+            )
+      return {
+        arc: fit?.arc,
+        incomingT: 1 - (fit?.incoming ?? 0),
+        outgoingT: fit?.outgoing ?? 0,
+        info: fit
+          ? { ...fit.info, requestedRadius: request }
+          : {
+              cornerId: node.id,
+              requestedRadius: request,
+              fittedRadius: 0,
+              handle: node.p,
+              handleDirection: { x: 0, y: 0 },
+              handleDistancePerRadius: 0,
+            },
+      }
+    },
+  }
+}
+
 export function evaluateRoundedSubpath(sp: Subpath, defaultCornerRadius?: number) {
   const segments = segmentsOf(sp)
   const candidates = sp.nodes.map((node, index) => {
@@ -200,6 +241,7 @@ export function evaluateRoundedSubpath(sp: Subpath, defaultCornerRadius?: number
     const radius = resolveCornerRadius(node, defaultCornerRadius)
     if (join.kind === 'line-line') return lineCandidate(node, join, radius)
     if (join.kind === 'line-curve') return curveCandidate(node, join, radius)
+    if (join.kind === 'curve-curve') return cubicPairCandidate(node, join, radius)
   })
   // Use affine fractions on lines (preserving proportional line–line
   // budgeting) and source parameter intervals on cubics. Allocate from the
