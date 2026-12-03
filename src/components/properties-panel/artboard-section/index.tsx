@@ -3,8 +3,6 @@ import { useAgentConnection } from '../../../agent/connection'
 import Select from '../../../components/core/select'
 import {
   activeBoard,
-  deleteArtboard,
-  duplicateArtboard,
   renameArtboard,
   resizeArtboard,
   setArtboardLinecap,
@@ -19,9 +17,7 @@ import {
 } from '../../../core'
 import { useEditor, useEditorStore } from '../../../hooks/use-editor'
 import Checkbox from '../../core/checkbox'
-import IconDuplicate from '../../core/icons/duplicate'
 import IconEdit from '../../core/icons/edit'
-import IconTrash from '../../core/icons/trash'
 import NumberInput from '../../core/number-input'
 import s from './styles.module.css'
 
@@ -79,25 +75,6 @@ export default function ArtboardSection() {
               aria-label="Rename"
             >
               <IconEdit size={16} />
-            </button>
-            <button
-              type="button"
-              disabled={editing}
-              onClick={() => {
-                const { doc, activeBoardId } = store.getState()
-                store.dispatch(duplicateArtboard(doc, activeBoardId))
-              }}
-              aria-label="Duplicate"
-            >
-              <IconDuplicate size={16} />
-            </button>
-            <button
-              type="button"
-              disabled={editing || !canDelete}
-              onClick={() => store.dispatch(deleteArtboard())}
-              aria-label="Delete"
-            >
-              <IconTrash size={16} />
             </button>
           </div>
         </div>
