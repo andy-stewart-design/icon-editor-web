@@ -3,13 +3,15 @@ import { createCommands, type Command, type GestureFinish, type Recipe } from '.
 import {
   emptyHistory,
   emptySelection,
+  hasArtworkSelection,
   pruneSelection,
   withoutSegment,
   type HistoryState,
   type Selection,
 } from './history'
 import { captureClipboard, pasteClipboard, type Clipboard } from './commands/clipboard'
-import { artboardFor, boardContent, type IconDoc } from './model'
+import { deleteArtboard, pasteArtboard } from './commands/artboards'
+import { artboardFor, boardContent, type Artboard, type IconDoc } from './model'
 import type { LoadResult, SaveStatus } from './persistence'
 import { boardViewport, screenToDoc, type Size, type Viewport } from './viewport'
 
@@ -43,6 +45,8 @@ export type EditorState = {
   doc: IconDoc
   committed: { doc: IconDoc; version: number; workspace: number }
   activeBoardId: string
+  // Explicit label selection is transient; the active board remains the editing context.
+  selectedBoardId: string | null
   selection: Selection
   ui: UiState
   history: HistoryState
@@ -111,6 +115,8 @@ export type EditorStore = {
   getState: () => EditorState
   subscribe: (listener: () => void) => () => void
   activateBoard: (id: string) => void
+  selectBoard: (id: string) => boolean
+  clearBoardSelection: () => void
   setSelection: (selection: Selection) => void
   setUi: (patch: Partial<UiState>) => void
   dispatch: (command: Command) => void
@@ -136,6 +142,7 @@ export function createEditorStore(initialDoc: IconDoc): EditorStore {
     doc: initialDoc,
     committed: { doc: initialDoc, version: 0, workspace: 0 },
     activeBoardId: initialDoc.boards[0].id,
+    selectedBoardId: null,
     selection: emptySelection,
     ui: defaultUi,
     history: emptyHistory,
@@ -166,7 +173,7 @@ export function createEditorStore(initialDoc: IconDoc): EditorStore {
       }
     }
   }
-  let clipboard: Clipboard | undefined
+  let clipboard: Clipboard | { kind: 'board'; board: Artboard } | undefined
   // Preserve the distinction between an invalid node pick and a whole-shape pick for copy/cut.
   // Paste still uses the live, pruned selection to pick its destination.
   const invalidNodePicks = new WeakSet<Selection>()
@@ -178,30 +185,60 @@ export function createEditorStore(initialDoc: IconDoc): EditorStore {
       selection: isNodeSelect(next) ? selection : withoutSegment(selection),
     })
   }
+  const isArtworkBusy = () => {
+    if (api.getState().tx) return true
+    for (const isActive of artworkActivity) if (isActive()) return true
+    return false
+  }
   return {
     getState: api.getState,
     subscribe: api.subscribe,
     activateBoard: (id) => {
       const { doc, tx, activeBoardId } = api.getState()
       if (!tx && id !== activeBoardId && doc.boards.some((board) => board.id === id)) {
-        api.setState({ activeBoardId: id, selection: emptySelection })
+        api.setState({ activeBoardId: id, selectedBoardId: null, selection: emptySelection })
       }
+    },
+    selectBoard: (id) => {
+      if (isArtworkBusy() || !api.getState().doc.boards.some((board) => board.id === id))
+        return false
+      api.setState({ activeBoardId: id, selectedBoardId: id, selection: emptySelection })
+      return true
+    },
+    clearBoardSelection: () => {
+      if (api.getState().selectedBoardId !== null) api.setState({ selectedBoardId: null })
     },
     setSelection: (selection) => {
       const { doc, activeBoardId } = api.getState()
       const next = selectionFor(selection, doc, activeBoardId)
       if (selection.nodes.length && !next.nodes.length) invalidNodePicks.add(next)
-      api.setState({ selection: next })
+      api.setState({ selection: next, ...(hasArtworkSelection(next) && { selectedBoardId: null }) })
     },
     setUi,
     clipboard: (action) => {
       const state = api.getState()
       const { selection, ui, tx } = state
+      if (tx || (state.selectedBoardId !== null && isArtworkBusy())) return
+      if (action === 'paste' && clipboard?.kind === 'board') {
+        if (!isArtworkBusy())
+          commands.dispatch(pasteArtboard(state.doc, state.activeBoardId, clipboard.board))
+        return
+      }
+      if (action !== 'paste' && state.selectedBoardId !== null) {
+        if (action === 'cut' && state.doc.boards.length === 1) return
+        const board = state.doc.boards.find(({ id }) => id === state.selectedBoardId)
+        if (!board) return
+        // Committed boards are immutable snapshots, including their nested artwork.
+        clipboard = { kind: 'board', board }
+        if (action === 'cut') commands.dispatch(deleteArtboard())
+        return
+      }
+      // Artwork payloads paste into the active board, even with explicit board selection.
+      // Empty artwork selections on copy/cut leave the existing clipboard intact.
       const doc = activeContent(state)
-      if (tx) return
       const nodeSelect = isNodeSelect(ui)
       if (action === 'paste') {
-        if (!clipboard) return
+        if (!clipboard || clipboard.kind === 'board') return
         const payload = clipboard
         const { width, height } = ui.canvasSize
         // Keep the original placement until the canvas has a visible area.
@@ -228,11 +265,7 @@ export function createEditorStore(initialDoc: IconDoc): EditorStore {
         artworkActivity.delete(isActive)
       }
     },
-    isArtworkBusy: () => {
-      if (api.getState().tx) return true
-      for (const isActive of artworkActivity) if (isActive()) return true
-      return false
-    },
+    isArtworkBusy,
     bindHistoryInput: (input) => {
       historyInput = input
       return () => {

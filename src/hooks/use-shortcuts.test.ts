@@ -169,6 +169,213 @@ describe.each(['shape', 'node'] as const)('%s nudge shortcuts', (mode) => {
   })
 })
 
+describe('artboard delete shortcuts', () => {
+  it.each([
+    ['Delete', {}],
+    ['Backspace', {}],
+    ['Delete', { shiftKey: true }],
+    ['Backspace', { shiftKey: true }],
+  ] as const)('deletes only an explicitly selected board with %s (%j)', (key, mods) => {
+    const { store, press } = setup(artboardWorkspace)
+    const [small, large] = artboardWorkspace.boards
+    store.activateBoard(large.id)
+    expect(press(key, mods)).toBe(false)
+    expect(store.getState().doc).toBe(artboardWorkspace)
+
+    store.selectBoard(large.id)
+    expect(press(key, mods)).toBe(true)
+    expect(store.getState().doc.boards).toEqual([small])
+    expect(store.getState()).toMatchObject({ activeBoardId: small.id, selectedBoardId: null })
+    expect(press(key, { ...mods, repeat: true })).toBe(false)
+
+    store.selectBoard(small.id)
+    expect(press(key, mods)).toBe(true)
+    expect(store.getState().doc.boards).toEqual([small])
+    expect(store.getState().selectedBoardId).toBe(small.id)
+    store.undo()
+    expect(store.getState()).toMatchObject({ doc: artboardWorkspace, activeBoardId: large.id })
+    expect(store.canUndo()).toBe(false)
+    store.redo()
+    expect(store.getState().doc.boards).toEqual([small])
+  })
+
+  it('leaves editable targets, canceled events, and in-flight edits alone', () => {
+    const { store, press } = setup(artboardWorkspace)
+    store.selectBoard('large')
+    const before = store.getState()
+    expect(press('Backspace', {}, new ElementStub())).toBe(false)
+    expect(press('Delete', {}, null, true)).toBe(true)
+    expect(store.getState()).toBe(before)
+
+    store.begin('Gesture')
+    const during = store.getState()
+    expect(press('Delete', {})).toBe(true)
+    expect(store.getState()).toBe(during)
+    store.cancel()
+    const unbind = store.bindArtworkActivity(() => true)
+    const busy = store.getState()
+    expect(press('Backspace', {})).toBe(true)
+    expect(store.getState()).toBe(busy)
+    unbind()
+  })
+
+  it('does not replace a copied board with the deleted one', () => {
+    const { store, press } = setup(artboardWorkspace)
+    store.selectBoard('small')
+    press('c', { metaKey: true })
+    store.selectBoard('large')
+    press('Delete', {})
+    press('v', { metaKey: true })
+    expect(store.getState().doc.boards.map(({ name }) => name)).toEqual(['Small', 'Small'])
+  })
+})
+
+describe('artboard clipboard shortcuts', () => {
+  const cmd = { metaKey: true }
+
+  it('requires explicit selection, not just an active board or a focused label', () => {
+    const { store, press } = setup(artboardWorkspace)
+    const label = new ElementStub()
+    label.tagName = 'BUTTON'
+    label.closest.mockReturnValue(label)
+    for (const key of ['c', 'x', 'd', 'v']) press(key, cmd, label)
+    expect(store.getState().doc).toBe(artboardWorkspace)
+
+    store.setSelection({ shapeIds: ['small-overflow'], nodes: [] })
+    press('c', cmd)
+    store.selectBoard('large')
+    press('v', cmd)
+    expect(store.getState().doc.boards).toHaveLength(2)
+    expect(store.getState().doc.boards[1].shapes).toHaveLength(2)
+    expect(store.getState().selectedBoardId).toBeNull()
+
+    store.selectBoard('large')
+    press('d', cmd)
+    press('d', cmd)
+    const { doc, activeBoardId, selectedBoardId } = store.getState()
+    expect(doc.boards.map(({ name }) => name)).toEqual([
+      'Small',
+      'Large',
+      'Large copy',
+      'Large copy copy',
+    ])
+    expect(selectedBoardId).toBe(activeBoardId)
+    expect(activeBoardId).toBe(doc.boards[3].id)
+    store.undo()
+    expect(store.getState()).toMatchObject({
+      activeBoardId: doc.boards[2].id,
+      selectedBoardId: null,
+    })
+  })
+
+  it('pastes a copied snapshot repeatedly beside the active board with fresh nested IDs', () => {
+    const [small, large] = artboardWorkspace.boards
+    const source = {
+      ...large,
+      clipToArtboard: true,
+      scaleOnResize: true,
+      strokeWidth: 3,
+      linecap: 'square' as const,
+      linejoin: 'bevel' as const,
+    }
+    const input = {
+      ...artboardWorkspace,
+      boards: [small, source],
+    } satisfies typeof artboardWorkspace
+    const { store, press } = setup(input)
+    store.selectBoard(source.id)
+    press('c', cmd)
+    expect(store.canUndo()).toBe(false)
+    store.updateDoc('Change source', (board) => {
+      board.name = 'Changed'
+      board.shapes[0].subpaths[0].nodes[0].p.x = 500
+    })
+    store.activateBoard(small.id)
+    press('v', cmd)
+    press('v', cmd)
+    const { doc, activeBoardId, selectedBoardId } = store.getState()
+    const [first, second] = doc.boards.slice(2)
+    expect(first.origin).toEqual({ x: source.origin.x + source.size + 8, y: small.origin.y })
+    expect(second.origin).toEqual({ x: first.origin.x + first.size + 8, y: first.origin.y })
+    expect(activeBoardId).toBe(second.id)
+    expect(selectedBoardId).toBe(second.id)
+    const ids = new Set<string>()
+    for (const board of [source, first, second]) {
+      const { id, origin, shapes, ...properties } = board
+      expect(properties).toEqual({
+        name: source.name,
+        size: source.size,
+        linecap: source.linecap,
+        linejoin: source.linejoin,
+        strokeWidth: source.strokeWidth,
+        scaleOnResize: true,
+        clipToArtboard: true,
+      })
+      const [shape] = shapes
+      const [subpath] = shape.subpaths
+      expect(subpath.nodes.map(({ p }) => p)).toEqual(
+        source.shapes[0].subpaths[0].nodes.map(({ p }) => p),
+      )
+      for (const next of [id, shape.id, subpath.id, ...subpath.nodes.map((node) => node.id)]) {
+        expect(ids.has(next)).toBe(false)
+        ids.add(next)
+      }
+      expect(origin.y).toBe(board === source ? source.origin.y : small.origin.y)
+    }
+    store.undo()
+    expect(store.getState().doc.boards).toHaveLength(3)
+    store.redo()
+    expect(store.getState()).toMatchObject({ doc, activeBoardId, selectedBoardId: null })
+  })
+
+  it('leaves the board and clipboard intact during transactions and artwork gestures', () => {
+    const { store, press } = setup(artboardWorkspace)
+    store.selectBoard('small')
+    press('c', cmd)
+    store.selectBoard('large')
+    const tryShortcuts = () => {
+      for (const key of ['c', 'x', 'v', 'd']) press(key, cmd)
+      expect(store.getState().doc).toBe(artboardWorkspace)
+      expect(store.getState().selectedBoardId).toBe('large')
+      expect(store.canUndo()).toBe(false)
+    }
+    store.begin('Gesture')
+    tryShortcuts()
+    store.cancel()
+    const unbind = store.bindArtworkActivity(() => true)
+    tryShortcuts()
+    unbind()
+    press('v', cmd)
+    expect(store.getState().doc.boards[2].name).toBe('Small')
+  })
+
+  it('cuts an empty board, preserves the payload on a last-board cut, and undoes each edit separately', () => {
+    const [small, large] = artboardWorkspace.boards
+    const empty = { ...large, shapes: [] }
+    const { store, press } = setup({ ...artboardWorkspace, boards: [small, empty] })
+    store.selectBoard(empty.id)
+    press('x', cmd)
+    expect(store.getState()).toMatchObject({ activeBoardId: small.id, selectedBoardId: null })
+    expect(store.getState().doc.boards).toEqual([small])
+    store.selectBoard(small.id)
+    press('x', cmd)
+    expect(store.getState().selectedBoardId).toBe(small.id)
+    press('v', cmd)
+    const pasted = store.getState().doc.boards[1]
+    expect(pasted).toMatchObject({ name: empty.name, size: empty.size, shapes: [] })
+    expect(pasted.id).not.toBe(empty.id)
+    store.undo()
+    expect(store.getState().doc.boards).toEqual([small])
+    store.undo()
+    expect(store.getState()).toMatchObject({ activeBoardId: empty.id, selectedBoardId: null })
+    expect(store.getState().doc.boards).toEqual([small, empty])
+    expect(store.canUndo()).toBe(false)
+    store.redo()
+    store.redo()
+    expect(store.getState().doc.boards).toEqual([small, pasted])
+  })
+})
+
 describe('local clipboard shortcuts', () => {
   const cmd = { ctrlKey: true }
   function path(id: string, xs: number[], closed = false) {

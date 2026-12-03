@@ -18,6 +18,7 @@ import {
 import { isPlainZ } from '../../hooks/region-zoom'
 import { useEditor, useEditorStore } from '../../hooks/use-editor'
 import { snapArtboard, type ArtboardGuide } from '../../core/artboard-snap'
+import type { ArtboardState } from './artboard-state'
 import s from './styles.module.css'
 import overlayStyles from './tool-overlay/styles.module.css'
 
@@ -34,12 +35,13 @@ type Drag = {
 
 export default function ArtboardLabels({
   canvasRef,
+  boardStates,
 }: {
+  boardStates: ReadonlyMap<string, ArtboardState>
   canvasRef: RefObject<HTMLDivElement | null>
 }) {
   const store = useEditorStore()
   const boards = useEditor((st) => st.doc.boards)
-  const activeId = useEditor((st) => st.activeBoardId)
   const viewport = useEditor((st) => st.ui.viewport)
   const drag = useRef<Drag | null>(null)
 
@@ -117,8 +119,8 @@ export default function ArtboardLabels({
     const unsubscribe = store.subscribe(() => {
       const g = drag.current
       if (!g) return
-      const { tx, activeBoardId } = store.getState()
-      if (g.tx ? tx !== g.tx : activeBoardId !== g.board.id) release()
+      const { tx, selectedBoardId } = store.getState()
+      if (g.tx ? tx !== g.tx : selectedBoardId !== g.board.id) release()
     })
     window.addEventListener('keydown', keydown, true)
     window.addEventListener('keyup', updateModifier, true)
@@ -160,7 +162,9 @@ export default function ArtboardLabels({
             key={board.id}
             type="button"
             className={s.boardLabel}
-            aria-pressed={board.id === activeId}
+            data-artboard-label=""
+            data-artboard-state={boardStates.get(board.id)}
+            aria-pressed={boardStates.get(board.id) === 'selected'}
             style={
               {
                 left: x,
@@ -170,7 +174,9 @@ export default function ArtboardLabels({
             }
             onClick={(e) => {
               // Pointer activation happens on press; keyboard activation arrives as a zero-detail click.
-              if (e.detail === 0) store.activateBoard(board.id)
+              const input = canvasRef.current?.dataset
+              if (e.detail === 0 && input?.pan !== 'drag' && input?.regionZoom !== 'drag')
+                store.selectBoard(board.id)
             }}
             onDoubleClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => {
@@ -183,12 +189,12 @@ export default function ArtboardLabels({
                 drag.current ||
                 canvas.dataset.pan ||
                 canvas.dataset.drawing ||
-                store.getState().tx
+                store.isArtworkBusy()
               )
                 return
               // Let a focused properties field commit against its original board before switching.
               e.currentTarget.focus({ preventScroll: true })
-              store.activateBoard(board.id)
+              if (!store.selectBoard(board.id)) return
               const r = canvas.getBoundingClientRect()
               drag.current = {
                 id: e.pointerId,

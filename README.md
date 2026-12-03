@@ -42,6 +42,8 @@ Install dependencies with `pnpm install`.
 ## Development
 
 In dev builds, `window.iconEditor` exposes `doc()`, `svg()`, `loadFixture()` and `store` for the browser console. It is not installed in production builds.
+Select an artboard by its label to copy, cut, or duplicate the whole board with `Cmd/Ctrl+C`, `Cmd/Ctrl+X`, or `Cmd/Ctrl+D`. `Delete` or `Backspace` (with or without Shift) removes the selected board without changing the clipboard. The last board cannot be removed. Merely activating a board does not select it. `Cmd/Ctrl+V` follows the editor clipboard: a board pastes beside the active board and becomes selected, while artwork pastes into the active board using the usual shape or point rules. Copying or cutting with no selection leaves the clipboard unchanged, as does trying to cut the last board. These shortcuts do not change SVG export to the system clipboard.
+
 Zoom shortcuts: `0` fits the active artboard, `1` shows 100%, `-` zooms out, and `=` or `+` zooms in. These keys work on their own or with Command or Ctrl. Pinch or Ctrl/Cmd+wheel zooms around the pointer on the canvas, or around the canvas center over editor panels and dropdowns. Plain wheel scroll pans only over the canvas; Space-drag and middle-drag also pan. `G` toggles the grid.
 
 ## Pair a local agent

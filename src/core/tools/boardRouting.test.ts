@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { deleteArtboard, moveArtboard } from '../commands/artboards'
 import type { Pt } from '../model'
 import { createEditorStore, activeContent, activeViewport } from '../store'
 import { artboardWorkspace } from '../test-fixtures/artboard-workspace'
@@ -45,6 +46,55 @@ const ownedIds = (state: ReturnType<ReturnType<typeof createEditorStore>['getSta
   activeContent(state).shapes.map(({ id }) => id)
 
 describe('board routing', () => {
+  it('explicitly selects the already-active board, then returns the same canvas press to artwork', () => {
+    const { store, click } = setup()
+    store.activateBoard(large.id)
+    expect(store.getState().selectedBoardId).toBeNull()
+    store.setUi({ mode: 'node' })
+    const [shape] = large.shapes
+    const [path] = shape.subpaths
+    store.setSelection({
+      shapeIds: [shape.id],
+      nodes: [{ shapeId: shape.id, subpathId: path.id, nodeId: path.nodes[0].id }],
+    })
+    expect(store.selectBoard(large.id)).toBe(true)
+    expect(store.getState()).toMatchObject({
+      activeBoardId: large.id,
+      selectedBoardId: large.id,
+      selection: { shapeIds: [], nodes: [] },
+    })
+    expect(store.selectBoard('missing')).toBe(false)
+    expect(store.getState().selectedBoardId).toBe(large.id)
+    store.setUi({ mode: 'shape' })
+    click(createSelectTool(store), { x: 7, y: 21.5 })
+    expect(store.getState()).toMatchObject({
+      activeBoardId: large.id,
+      selectedBoardId: null,
+      selection: { shapeIds: [shape.id] },
+    })
+    expect(store.canUndo()).toBe(false)
+  })
+
+  it('keeps board selection during a move, but does not restore it through history', () => {
+    const { store } = setup()
+    store.selectBoard(large.id)
+    store.begin('Move artboard')
+    expect(store.selectBoard(small.id)).toBe(false)
+    store.update(moveArtboard({ x: 50, y: 60 }).recipe)
+    store.commit()
+    expect(store.getState().selectedBoardId).toBe(large.id)
+    store.dispatch(deleteArtboard())
+    expect(store.getState()).toMatchObject({ activeBoardId: small.id, selectedBoardId: null })
+    store.undo()
+    expect(store.getState()).toMatchObject({ activeBoardId: large.id, selectedBoardId: null })
+    store.selectBoard(large.id)
+    store.redo()
+    expect(store.getState()).toMatchObject({ activeBoardId: small.id, selectedBoardId: null })
+    store.selectBoard(small.id)
+    store.replaceDocument(artboardWorkspace)
+    expect(store.getState()).toMatchObject({ activeBoardId: small.id, selectedBoardId: null })
+  })
+
   it('picks visible overflow ahead of interior and changes active board on empty clicks', () => {
     const { store, click } = setup()
     const tool = createSelectTool(store)
@@ -109,9 +159,11 @@ describe('board routing', () => {
     })
     tool.pointerUp(event(finish))
     expect(ownedIds(store.getState())).toHaveLength(2)
+    store.selectBoard(large.id)
     down(tool, { x: 14, y: 14 }) // gap, with Large active
     tool.pointerUp(event(finish))
     expect(ownedIds(store.getState())).toHaveLength(3)
+    expect(store.getState().selectedBoardId).toBeNull()
     expect(store.getState().doc.boards[0]).toBe(small)
   })
 

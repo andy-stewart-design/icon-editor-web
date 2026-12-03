@@ -6,6 +6,8 @@ import {
   type Viewport,
 } from '../../../core'
 import { useEditor } from '../../../hooks/use-editor'
+import type { ArtboardState } from '../artboard-state'
+import { SquareHandle } from '../selection-overlay/square-handle'
 import s from './styles.module.css'
 
 // Centers a screen coordinate on a device-independent pixel so a 1 px stroke stays crisp.
@@ -30,10 +32,12 @@ function gridPath(vp: Viewport, size: number, offset: number, width: number, hei
 
 export default function GridLayer({
   board,
-  active = false,
+  gridOnly = false,
+  visualState,
 }: {
   board: Artboard
-  active?: boolean
+  gridOnly?: boolean
+  visualState?: ArtboardState
 }) {
   const { size, origin } = board
   const vp = boardViewport(
@@ -51,22 +55,61 @@ export default function GridLayer({
   const top = Math.round(o.y) + 0.5
   const right = Math.round(far.x) - 0.5
   const bottom = Math.round(far.y) - 0.5
+  const borderWidth = Math.max(0, right - left)
+  const borderHeight = Math.max(0, bottom - top)
 
   return (
-    <svg className={s.layer} aria-hidden="true">
-      <rect
-        className={active ? `${s.artboard} ${s.active}` : s.artboard}
-        x={left}
-        y={top}
-        width={Math.max(0, right - left)}
-        height={Math.max(0, bottom - top)}
-      />
-      {active && showGrid && gridSpacingVisible(vp.zoom, 1) && (
-        <path className={s.grid} d={gridPath(vp, size, 1, width, height)} />
+    <>
+      <svg className={s.layer} aria-hidden="true">
+        {!gridOnly && (
+          <rect
+            className={s.artboard}
+            data-artboard-state={visualState}
+            x={left}
+            y={top}
+            width={borderWidth}
+            height={borderHeight}
+          />
+        )}
+        {gridOnly && showGrid && gridSpacingVisible(vp.zoom, 1) && (
+          <path className={s.grid} d={gridPath(vp, size, 1, width, height)} />
+        )}
+        {gridOnly && showSubgrid && gridSpacingVisible(vp.zoom, 0.5) && (
+          <path className={s.subgrid} d={gridPath(vp, size, 0.5, width, height)} />
+        )}
+      </svg>
+      {!gridOnly && visualState === 'selected' && (
+        <svg className={`${s.layer} ${s.handles}`} aria-hidden="true">
+          <SquareHandle
+            x={left}
+            y={top}
+            data-resize-corner="nw"
+            data-resize-board={board.id}
+            tabIndex={-1}
+          />
+          <SquareHandle
+            x={left + borderWidth}
+            y={top}
+            data-resize-corner="ne"
+            data-resize-board={board.id}
+            tabIndex={-1}
+          />
+          <SquareHandle
+            x={left}
+            y={top + borderHeight}
+            data-resize-corner="sw"
+            data-resize-board={board.id}
+            tabIndex={-1}
+          />
+          <SquareHandle
+            x={left + borderWidth}
+            y={top + borderHeight}
+            data-resize-corner="se"
+            data-resize-board={board.id}
+            tabIndex={-1}
+          />
+        </svg>
       )}
-      {active && showSubgrid && gridSpacingVisible(vp.zoom, 0.5) && (
-        <path className={s.subgrid} d={gridPath(vp, size, 0.5, width, height)} />
-      )}
-    </svg>
+    </>
   )
 }

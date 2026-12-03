@@ -46,6 +46,7 @@ export function boardForPress(state: EditorState, world: Pt, shift: boolean) {
 
 // Retain the origin across the press and across clicks in a live Pen drawing.
 export function prepareToolPress(store: EditorStore, screen: Pt, shift: boolean, drawing: boolean) {
+  store.clearBoardSelection()
   if (drawing) return
   const state = store.getState()
   store.activateBoard(boardForPress(state, screenToDoc(state.ui.viewport, screen), shift).id)

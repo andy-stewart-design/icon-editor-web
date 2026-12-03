@@ -8,25 +8,43 @@
 
 .artboard {
   fill: #fff;
-  stroke: #c4c4c4;
+  stroke: var(--artboard-state-color, #888);
   stroke-width: 1px;
 }
 
 .grid,
 .subgrid {
   fill: none;
+  stroke: #dfdfdf;
   stroke-width: 1px;
-}
-
-.grid {
-  stroke: #dcdcdc;
+  mix-blend-mode: multiply;
 }
 
 .subgrid {
-  stroke: #efefef;
+  stroke-dasharray: 1 1;
 }
 
-.active {
-  fill: none;
-  stroke: #1e7be0;
+/* Keep handles visible above board fills, content, and the overlapping edge of the label. */
+.handles {
+  z-index: 2;
+  touch-action: none;
+}
+
+.handles rect {
+  pointer-events: visiblePainted;
+  touch-action: none;
+  outline: none;
+}
+
+.handles :is([data-resize-corner='nw'], [data-resize-corner='se']) {
+  cursor: nwse-resize;
+}
+
+.handles :is([data-resize-corner='ne'], [data-resize-corner='sw']) {
+  cursor: nesw-resize;
+}
+
+:global([data-pan]) .handles rect,
+:global([data-region-zoom]) .handles rect {
+  cursor: inherit;
 }

@@ -1,3 +1,4 @@
+import { deleteArtboard, duplicateArtboard } from '../core/commands/artboards'
 import { useEffect } from 'react'
 import {
   activeBoard,
@@ -146,9 +147,19 @@ const BINDINGS: readonly Binding[] = [
     cmd: true,
     repeat: false,
     run: (store) => {
-      const { selection } = store.getState()
-      const doc = activeContent(store.getState())
-      if (selection.shapeIds.length > 0) store.dispatch(duplicateSelection(doc, selection))
+      const state = store.getState()
+      const { selection, selectedBoardId, tx } = state
+      if (tx) return
+      if (selectedBoardId !== null) {
+        if (!store.isArtworkBusy()) {
+          store.dispatch({
+            ...duplicateArtboard(state.doc, selectedBoardId),
+            selectBoardAfter: true,
+          })
+        }
+      } else if (selection.shapeIds.length > 0) {
+        store.dispatch(duplicateSelection(activeContent(state), selection))
+      }
     },
   },
   // A selected segment takes priority over deleting its owner.
@@ -182,6 +193,16 @@ const BINDINGS: readonly Binding[] = [
     when: hasShapes,
     repeat: true,
     run: (store) => store.dispatch(deleteSelection(store.getState().selection)),
+  },
+
+  {
+    keys: ['delete', 'backspace'],
+    shift: 'any',
+    when: (s) => s.selectedBoardId !== null,
+    repeat: true,
+    run: (store) => {
+      if (!store.isArtworkBusy()) store.dispatch(deleteArtboard())
+    },
   },
 
   // Arrange. Bracket keys with Cmd, matching the spec. These repeat while held, as they always have.

@@ -7,7 +7,7 @@ import {
   type Size,
   type Viewport,
 } from '../core'
-import { isActivatable, isEditable, isKeyboardWidget } from './editable'
+import { isActivatable, isArtboardLabel, isEditable, isKeyboardWidget } from './editable'
 
 export const regionRect = (a: Pt, b: Pt) => ({
   x: Math.min(a.x, b.x),
@@ -34,5 +34,5 @@ export const canHoldRegionZoom = (e: KeyboardEvent) =>
   !e.defaultPrevented &&
   !e.isComposing &&
   !isEditable(e.target) &&
-  !isActivatable(e.target) &&
+  (!isActivatable(e.target) || isArtboardLabel(e.target)) &&
   !isKeyboardWidget(e.target)

@@ -24,6 +24,14 @@
   pointer-events: none;
 }
 
+.canvas [data-artboard-state='active'] {
+  --artboard-state-color: #111;
+}
+
+.canvas [data-artboard-state='selected'] {
+  --artboard-state-color: #1e7be0;
+}
+
 .boardLabel {
   position: absolute;
   transform: translateY(-100%);
@@ -33,18 +41,17 @@
   white-space: nowrap;
   padding: 2px 0px;
   border: 0;
+  outline: none;
   background: transparent;
-  color: #888;
+  color: var(--artboard-state-color, #888);
   font: inherit;
   font-size: 11px;
   cursor: grab;
   touch-action: none;
   user-select: none;
 
-  &:is([aria-pressed='true'], :focus, :focus-visible) {
+  &[aria-pressed='true'] {
     z-index: 1;
-    color: #111;
-    outline: none;
   }
 }
 
@@ -66,7 +73,7 @@
 }
 
 .regionZoomOverlay {
-  z-index: 2;
+  z-index: 3;
 
   rect {
     fill: rgb(37 99 235 / 10%);
