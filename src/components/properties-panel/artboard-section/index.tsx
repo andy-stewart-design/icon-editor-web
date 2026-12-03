@@ -53,7 +53,6 @@ function AgentGrant({ boardId }: { boardId: string }) {
 export default function ArtboardSection() {
   const store = useEditorStore()
   const board = useEditor(activeBoard)
-  const canDelete = useEditor((e) => e.doc.boards.length > 1)
   const editing = useEditor((e) => e.tx !== null)
 
   return (

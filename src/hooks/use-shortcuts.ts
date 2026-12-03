@@ -1,4 +1,4 @@
-import { duplicateArtboard } from '../core/commands/artboards'
+import { deleteArtboard, duplicateArtboard } from '../core/commands/artboards'
 import { useEffect } from 'react'
 import {
   activeBoard,
@@ -193,6 +193,16 @@ const BINDINGS: readonly Binding[] = [
     when: hasShapes,
     repeat: true,
     run: (store) => store.dispatch(deleteSelection(store.getState().selection)),
+  },
+
+  {
+    keys: ['delete', 'backspace'],
+    shift: 'any',
+    when: (s) => s.selectedBoardId !== null,
+    repeat: true,
+    run: (store) => {
+      if (!store.isArtworkBusy()) store.dispatch(deleteArtboard())
+    },
   },
 
   // Arrange. Bracket keys with Cmd, matching the spec. These repeat while held, as they always have.

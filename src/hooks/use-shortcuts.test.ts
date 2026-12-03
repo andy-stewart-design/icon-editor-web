@@ -169,6 +169,67 @@ describe.each(['shape', 'node'] as const)('%s nudge shortcuts', (mode) => {
   })
 })
 
+describe('artboard delete shortcuts', () => {
+  it.each([
+    ['Delete', {}],
+    ['Backspace', {}],
+    ['Delete', { shiftKey: true }],
+    ['Backspace', { shiftKey: true }],
+  ] as const)('deletes only an explicitly selected board with %s (%j)', (key, mods) => {
+    const { store, press } = setup(artboardWorkspace)
+    const [small, large] = artboardWorkspace.boards
+    store.activateBoard(large.id)
+    expect(press(key, mods)).toBe(false)
+    expect(store.getState().doc).toBe(artboardWorkspace)
+
+    store.selectBoard(large.id)
+    expect(press(key, mods)).toBe(true)
+    expect(store.getState().doc.boards).toEqual([small])
+    expect(store.getState()).toMatchObject({ activeBoardId: small.id, selectedBoardId: null })
+    expect(press(key, { ...mods, repeat: true })).toBe(false)
+
+    store.selectBoard(small.id)
+    expect(press(key, mods)).toBe(true)
+    expect(store.getState().doc.boards).toEqual([small])
+    expect(store.getState().selectedBoardId).toBe(small.id)
+    store.undo()
+    expect(store.getState()).toMatchObject({ doc: artboardWorkspace, activeBoardId: large.id })
+    expect(store.canUndo()).toBe(false)
+    store.redo()
+    expect(store.getState().doc.boards).toEqual([small])
+  })
+
+  it('leaves editable targets, canceled events, and in-flight edits alone', () => {
+    const { store, press } = setup(artboardWorkspace)
+    store.selectBoard('large')
+    const before = store.getState()
+    expect(press('Backspace', {}, new ElementStub())).toBe(false)
+    expect(press('Delete', {}, null, true)).toBe(true)
+    expect(store.getState()).toBe(before)
+
+    store.begin('Gesture')
+    const during = store.getState()
+    expect(press('Delete', {})).toBe(true)
+    expect(store.getState()).toBe(during)
+    store.cancel()
+    const unbind = store.bindArtworkActivity(() => true)
+    const busy = store.getState()
+    expect(press('Backspace', {})).toBe(true)
+    expect(store.getState()).toBe(busy)
+    unbind()
+  })
+
+  it('does not replace a copied board with the deleted one', () => {
+    const { store, press } = setup(artboardWorkspace)
+    store.selectBoard('small')
+    press('c', { metaKey: true })
+    store.selectBoard('large')
+    press('Delete', {})
+    press('v', { metaKey: true })
+    expect(store.getState().doc.boards.map(({ name }) => name)).toEqual(['Small', 'Small'])
+  })
+})
+
 describe('artboard clipboard shortcuts', () => {
   const cmd = { metaKey: true }
 
