@@ -1,12 +1,9 @@
 import { Popover } from '@base-ui/react/popover'
 
-import {
-  activeBoard,
-  addArtboard,
-  workspaceViewport,
-  createDefaultDoc,
-  fitViewport,
-} from '../../core'
+import { useState } from 'react'
+import { addArtboard } from '../../core'
+import type { Session } from '../../platform/persistence'
+import DocumentLibraryDialog from '../document-library-dialog'
 import { useEditor, useEditorStore } from '../../hooks/use-editor'
 import Select from '../core/select'
 import Checkbox from '../core/checkbox'
@@ -49,7 +46,7 @@ const SNAP_INCS = [
 //   );
 // }
 
-export default function Toolbar() {
+export default function Toolbar({ session }: { session: Session }) {
   const store = useEditorStore()
   const showGrid = useEditor((e) => e.ui.showGrid)
   const showSubgrid = useEditor((e) => e.ui.showSubgrid)
@@ -59,21 +56,23 @@ export default function Toolbar() {
   const editing = useEditor((e) => e.tx !== null)
   // const activeTool = useEditor((e) => e.ui.activeTool);
 
-  const fit = () => {
-    const state = store.getState()
-    const { ui } = state
-    const { size, origin } = activeBoard(state)
-    store.setUi({
-      viewport: workspaceViewport(fitViewport(ui.canvasSize, size, size), origin),
-    })
-  }
+  const [creating, setCreating] = useState(false)
+  const [error, setError] = useState('')
 
-  // Autosave persists the replacement through subscribeCommitted.
-  const newDocument = () => {
-    const msg = 'Start a new document? The current one will be replaced.'
-    if (!window.confirm(msg)) return
-    store.replaceDocument(createDefaultDoc())
-    fit()
+  async function newDocument() {
+    setCreating(true)
+    setError('')
+    try {
+      await session.switchDocument(null, () =>
+        window.confirm(
+          'Storage is unavailable. Start a temporary document and leave this workspace? Unsaved changes will be lost.',
+        ),
+      )
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not create a document. Try again.')
+    } finally {
+      setCreating(false)
+    }
   }
 
   return (
@@ -87,7 +86,11 @@ export default function Toolbar() {
             <Popover.Positioner data-editor-portal sideOffset={2} align="start">
               <Popover.Popup className={s.popover}>
                 <Popover.Viewport className={s.viewport}>
-                  <button className={s.action} onClick={newDocument}>
+                  <button
+                    className={s.action}
+                    disabled={editing || creating}
+                    onClick={() => void newDocument()}
+                  >
                     New document
                   </button>
                   <button
@@ -127,6 +130,9 @@ export default function Toolbar() {
             </Popover.Positioner>
           </Popover.Portal>
         </Popover.Root>
+        <DocumentLibraryDialog session={session} />
+        {creating && <span role="status">Creating document…</span>}
+        {error && <span role="alert">{error}</span>}
       </div>
 
       <div className={s.column} role="group" aria-label="Drawing tool">

@@ -6,6 +6,30 @@ export interface KeyValueStore {
   set(key: string, value: unknown): Promise<void>
 }
 
+export interface DocumentStore extends KeyValueStore {
+  // Apply all writes and deletions in a single transaction.
+  batch(writes: readonly (readonly [string, unknown])[], deletes?: readonly string[]): Promise<void>
+  documentRows(): Promise<readonly (readonly [string, unknown])[]>
+}
+
+function decodeRow(key: string, raw: unknown) {
+  const parsed = parseIconDoc(raw)
+  return parsed.kind === 'ok' && docKey(parsed.doc.id) === key ? parsed.doc : null
+}
+
+export async function listDocuments(kv: Pick<DocumentStore, 'documentRows'>) {
+  const rows = await kv.documentRows()
+  return rows.flatMap(([key, raw]) => {
+    const doc = key.startsWith('doc:') ? decodeRow(key, raw) : null
+    return doc ? [{ id: doc.id, boards: doc.boards.map((board) => board.name) }] : []
+  })
+}
+
+export async function readDocument(kv: KeyValueStore, id: string) {
+  const key = docKey(id)
+  return decodeRow(key, await kv.get(key))
+}
+
 export const CURRENT_KEY = 'current'
 export const docKey = (id: string): string => `doc:${id}`
 const backupKey = (id: string | null, timestamp: number): string =>
@@ -41,34 +65,38 @@ export async function loadDocument(kv: KeyValueStore, now: () => number): Promis
 
   const raw = await kv.get(docKey(currentId))
   if (raw === undefined) return fresh(null)
-  const parsed = parseIconDoc(raw)
-  if (parsed.kind === 'ok') return { doc: parsed.doc, notice: null, restored: true }
+  const doc = decodeRow(docKey(currentId), raw)
+  if (doc) return { doc, notice: null, restored: true }
   return recover(currentId, raw)
 }
 
 export async function saveDocument(kv: KeyValueStore, doc: IconDoc): Promise<void> {
-  await kv.set(docKey(doc.id), doc)
+  await writeArtwork(kv, doc)
   await kv.set(CURRENT_KEY, doc.id)
 }
+
+export const writeArtwork = (kv: KeyValueStore, doc: IconDoc) => kv.set(docKey(doc.id), doc)
 
 export type SaveStatus = 'ok' | 'failing'
 
 export type AutosaveOptions = {
   kv: KeyValueStore
   schedule: (fn: () => void, ms: number) => () => void // returns a cancel function
+  write?: (doc: IconDoc) => Promise<void>
   delayMs?: number
   onStatus: (status: SaveStatus) => void
 }
 
 export type Autosave = {
   request: (doc: IconDoc) => void
-  flush: () => Promise<void>
+  flush: () => Promise<boolean>
   dispose: () => void
 }
 
 export function createAutosave({
   kv,
   schedule,
+  write = (doc) => writeArtwork(kv, doc),
   delayMs = 400,
   onStatus,
 }: AutosaveOptions): Autosave {
@@ -76,7 +104,7 @@ export function createAutosave({
   let cancelTimer: (() => void) | null = null
   let status: SaveStatus | null = null
   let disposed = false
-  let chain: Promise<void> = Promise.resolve() // serialises writes so an older doc never lands after a newer one
+  let chain = Promise.resolve(true) // serialises writes so an older doc never lands after a newer one
 
   const setStatus = (next: SaveStatus): void => {
     if (next === status) return
@@ -85,16 +113,18 @@ export function createAutosave({
   }
 
   // A failed save drops the doc. The next request() schedules a fresh save of the newest doc, which is the retry.
-  const save = async (doc: IconDoc): Promise<void> => {
+  const save = async (doc: IconDoc) => {
     try {
-      await saveDocument(kv, doc)
+      await write(doc)
       setStatus('ok')
+      return true
     } catch {
       setStatus('failing')
+      return false
     }
   }
 
-  const enqueue = (): Promise<void> => {
+  const enqueue = () => {
     const doc = pending
     pending = null
     if (doc) chain = chain.then(() => save(doc))

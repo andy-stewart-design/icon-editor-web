@@ -11,6 +11,8 @@ import {
   createAutosave,
   docKey,
   loadDocument,
+  listDocuments,
+  readDocument,
   saveDocument,
   type KeyValueStore,
   type SaveStatus,
@@ -256,7 +258,7 @@ describe('createAutosave', () => {
     timer.run()
     await autosave.flush()
     expect(kv.data.get(docKey('b'))).toEqual(next)
-    expect(kv.data.get(CURRENT_KEY)).toBe('b')
+    expect(kv.data.has(CURRENT_KEY)).toBe(false)
     expect(statuses).toEqual(['failing', 'ok'])
   })
 
@@ -269,8 +271,7 @@ describe('createAutosave', () => {
     autosave.request(docWith('c'))
     timer.run()
     await autosave.flush()
-    expect(kv.writes).toEqual([docKey('c'), CURRENT_KEY])
-    expect(kv.data.get(CURRENT_KEY)).toBe('c')
+    expect(kv.writes).toEqual([docKey('c')])
   })
 
   it('flush saves the pending doc immediately and dispose drops pending work', async () => {
@@ -279,13 +280,13 @@ describe('createAutosave', () => {
     const autosave = createAutosave({ kv, schedule: timer.schedule, onStatus: () => {} })
     autosave.request(docWith('a'))
     await autosave.flush()
-    expect(kv.data.get(CURRENT_KEY)).toBe('a')
+    expect(kv.data.get(docKey('a'))).toBeDefined()
 
     autosave.request(docWith('b'))
     autosave.dispose()
     timer.run()
     await autosave.flush()
-    expect(kv.data.get(CURRENT_KEY)).toBe('a')
+    expect(kv.data.has(docKey('b'))).toBe(false)
   })
 })
 
@@ -320,6 +321,7 @@ it('autosaves only the committed workspace, not canceled or in-flight previews',
 
 it('saves transferred ownership, but not a later interrupted Shape Select drag', async () => {
   const kv = new MemoryKV()
+  kv.data.set(CURRENT_KEY, artboardWorkspace.id)
   const timer = manualTimer()
   const autosave = createAutosave({ kv, schedule: timer.schedule, onStatus: () => {} })
   const store = createEditorStore(artboardWorkspace)
@@ -354,8 +356,30 @@ it('saves transferred ownership, but not a later interrupted Shape Select drag',
   tool.pointerMove(event(1, 16.25))
   expect(store.getState().doc).not.toBe(committed)
   await autosave.flush()
-  expect(kv.writes).toEqual([docKey(committed.id), CURRENT_KEY])
+  expect(kv.writes).toEqual([docKey(committed.id)])
   const restored = await loadDocument(kv, now)
   expect(restored.restored).toBe(true)
   expect(restored.doc).toEqual(committed)
+})
+
+it('lists only readable, matching document rows without rewriting legacy data', async () => {
+  const kv = new MemoryKV()
+  const legacy = { ...legacyIconDoc, id: 'legacy' }
+  kv.data.set(docKey('legacy'), legacy)
+  kv.data.set(docKey('modern'), docWith('modern'))
+  kv.data.set(docKey('newer'), { ...docWith('newer'), version: 999 })
+  kv.data.set(docKey('invalid'), {})
+  kv.data.set(docKey('wrong'), docWith('different'))
+  kv.data.set('backup:legacy:1', legacy)
+  kv.data.set(CURRENT_KEY, 'modern')
+  expect(
+    await listDocuments({
+      documentRows: async () => [...kv.data],
+    }),
+  ).toEqual([
+    { id: 'legacy', boards: ['Artboard 1'] },
+    { id: 'modern', boards: ['Artboard 1'] },
+  ])
+  expect(await readDocument(kv, 'wrong')).toBeNull()
+  expect(kv.writes).toEqual([])
 })
