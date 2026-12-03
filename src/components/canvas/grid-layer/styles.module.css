@@ -15,15 +15,13 @@
 .grid,
 .subgrid {
   fill: none;
+  stroke: #dfdfdf;
   stroke-width: 1px;
-}
-
-.grid {
-  stroke: #dcdcdc;
+  mix-blend-mode: multiply;
 }
 
 .subgrid {
-  stroke: #efefef;
+  stroke-dasharray: 1 1;
 }
 
 /* Keep handles visible above board fills, content, and the overlapping edge of the label. */
