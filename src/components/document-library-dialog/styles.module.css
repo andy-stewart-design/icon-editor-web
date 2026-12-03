@@ -12,7 +12,7 @@
   font-size: 0.875rem;
 
   &::backdrop {
-    background: #0004;
+    background: none;
   }
 
   & > * + * {
@@ -28,17 +28,44 @@
   gap: 0.75rem;
 }
 
+.heading {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  block-size: 2rem;
+  inline-size: 2rem;
+  background: none;
+  border: none;
+  border-radius: 100vmax;
+  padding: none;
+}
+
 .list {
   list-style: none;
   padding: 0;
 }
 
 .row {
-  padding-block: 0.625rem;
+  padding-block: 0;
   border-block-end: 1px solid var(--color-border-subtle);
   overflow-wrap: anywhere;
+}
 
-  & small {
-    display: block;
+.title {
+  background: none;
+  border: none;
+  padding: 0.75rem 0;
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 500;
+
+  span {
+    font-size: 0.875rem;
+    color: var(--color-foreground-secondary);
   }
 }

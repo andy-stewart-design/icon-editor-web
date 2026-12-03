@@ -2,6 +2,7 @@ import { type Ref, useImperativeHandle, useRef, useState } from 'react'
 import { useEditor } from '../../hooks/use-editor'
 import { SavedDocumentUnavailableError, type Session } from '../../platform/persistence'
 import s from './styles.module.css'
+import IconClose from '../core/icons/close'
 
 type Rows = Awaited<ReturnType<Session['list']>>
 type Listing =
@@ -73,18 +74,20 @@ export default function DocumentLibraryDialog({
       }}
     >
       <header className={s.header}>
-        <h2 id="document-library-title">Documents</h2>
+        <h2 id="document-library-title" className={s.heading}>
+          Documents
+        </h2>
         <button
-          type="button"
+          className={s.close}
+          aria-label="Close document library"
           aria-disabled={opening}
           onClick={() => {
             if (!opening) dialog.current?.close()
           }}
         >
-          Close
+          <IconClose size={12} />
         </button>
       </header>
-      {opening && <p role="status">Opening document…</p>}
       {error && <p role="alert">{error}</p>}
       {listing.kind === 'loading' && <p role="status">Loading saved documents…</p>}
       {listing.kind === 'error' && (
@@ -102,24 +105,21 @@ export default function DocumentLibraryDialog({
             {listing.rows.map(({ id, boards }) => (
               <li key={id} className={s.row}>
                 <div>
-                  <strong>Untitled</strong>
-                  {id === active && ' · Active'}
-                  <small title={id}>
-                    {boards.join(', ')} · {id.slice(0, 8)}
-                  </small>
+                  {id !== active ? (
+                    <button
+                      className={s.title}
+                      aria-label={`Open Untitled (${boards.join(', ')} · ${id.slice(0, 8)})`}
+                      aria-disabled={opening || editing}
+                      onClick={() => {
+                        if (!opening && !editing) void open(id)
+                      }}
+                    >
+                      Untitled
+                    </button>
+                  ) : (
+                    <p className={s.title}>Untitled {id === active && <span>Active</span>}</p>
+                  )}
                 </div>
-                {id !== active && (
-                  <button
-                    type="button"
-                    aria-label={`Open Untitled (${boards.join(', ')} · ${id.slice(0, 8)})`}
-                    aria-disabled={opening || editing}
-                    onClick={() => {
-                      if (!opening && !editing) void open(id)
-                    }}
-                  >
-                    Open
-                  </button>
-                )}
               </li>
             ))}
           </ul>
