@@ -110,7 +110,7 @@ export default function Toolbar({ session }: { session: Session }) {
                     disabled={editing}
                     onClick={() => {
                       popoverRef.current?.close()
-                      libraryRef.current.show()
+                      libraryRef.current?.show()
                     }}
                   >
                     All documents
