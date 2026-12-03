@@ -3,7 +3,7 @@ import { Popover } from '@base-ui/react/popover'
 import { useRef, useState } from 'react'
 import { addArtboard } from '../../core'
 import type { Session } from '../../platform/persistence'
-import DocumentLibraryDialog from '../document-library-dialog'
+import DocumentLibraryDialog, { type DocumentLibraryActions } from '../document-library-dialog'
 import { useEditor, useEditorStore } from '../../hooks/use-editor'
 import Select from '../core/select'
 import Checkbox from '../core/checkbox'
@@ -60,9 +60,8 @@ export default function Toolbar({ session }: { session: Session }) {
   const [error, setError] = useState('')
   const popoverRef = useRef<Popover.Root.Actions>(null)
 
-  function closeMenu() {
-    popoverRef.current?.close()
-  }
+  const menuTrigger = useRef<HTMLButtonElement>(null)
+  const libraryRef = useRef<DocumentLibraryActions>(null)
 
   async function newDocument() {
     setCreating(true)
@@ -84,7 +83,7 @@ export default function Toolbar({ session }: { session: Session }) {
     <div className={s.toolbar}>
       <div className={s.column}>
         <Popover.Root actionsRef={popoverRef}>
-          <Popover.Trigger className={s.trigger} aria-label="Open menu">
+          <Popover.Trigger ref={menuTrigger} className={s.trigger} aria-label="Open menu">
             <IconMenu size={16} />
           </Popover.Trigger>
           <Popover.Portal>
@@ -97,22 +96,38 @@ export default function Toolbar({ session }: { session: Session }) {
                     onClick={() => {
                       const { doc, activeBoardId } = store.getState()
                       store.dispatch(addArtboard(doc, activeBoardId))
-                      closeMenu()
+                      popoverRef.current?.close()
                     }}
                   >
                     Add artboard
+                  </button>
+
+                  <hr className={s.hr} />
+
+                  <button
+                    type="button"
+                    className={s.action}
+                    disabled={editing}
+                    onClick={() => {
+                      popoverRef.current?.close()
+                      libraryRef.current.show()
+                    }}
+                  >
+                    All documents
                   </button>
                   <button
                     className={s.action}
                     disabled={editing || creating}
                     onClick={() => {
                       newDocument()
-                      closeMenu()
+                      popoverRef.current?.close()
                     }}
                   >
                     New document
                   </button>
+
                   <hr className={s.hr} />
+
                   <Checkbox
                     label="Show grid"
                     checked={showGrid}
@@ -139,7 +154,7 @@ export default function Toolbar({ session }: { session: Session }) {
             </Popover.Positioner>
           </Popover.Portal>
         </Popover.Root>
-        <DocumentLibraryDialog session={session} />
+        <DocumentLibraryDialog ref={libraryRef} session={session} />
         {creating && <span role="status">Creating document…</span>}
         {error && <span role="alert">{error}</span>}
       </div>

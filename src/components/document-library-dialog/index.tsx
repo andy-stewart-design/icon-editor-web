@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { type Ref, useImperativeHandle, useRef, useState } from 'react'
 import { useEditor } from '../../hooks/use-editor'
 import { SavedDocumentUnavailableError, type Session } from '../../platform/persistence'
 import s from './styles.module.css'
@@ -9,7 +9,15 @@ type Listing =
   | { kind: 'error' }
   | { kind: 'ready'; rows: Rows; notice: string }
 
-export default function DocumentLibraryDialog({ session }: { session: Session }) {
+export type DocumentLibraryActions = { show: () => void }
+
+export default function DocumentLibraryDialog({
+  session,
+  ref,
+}: {
+  session: Session
+  ref: Ref<DocumentLibraryActions>
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const request = useRef(0)
   const [listing, setListing] = useState<Listing>({ kind: 'loading' })
@@ -47,83 +55,77 @@ export default function DocumentLibraryDialog({ session }: { session: Session })
     }
   }
 
+  useImperativeHandle(ref, () => ({
+    show() {
+      dialog.current?.showModal()
+      void loadList()
+    },
+  }))
+
   return (
-    <>
-      <button
-        type="button"
-        className={s.trigger}
-        disabled={editing}
-        onClick={() => {
-          dialog.current?.showModal()
-          void loadList()
-        }}
-      >
-        Documents…
-      </button>
-      <dialog
-        ref={dialog}
-        className={s.drawer}
-        aria-labelledby="document-library-title"
-        onKeyDown={(event) => event.stopPropagation()}
-        onCancel={(event) => {
-          if (opening) event.preventDefault()
-        }}
-      >
-        <header className={s.header}>
-          <h2 id="document-library-title">Documents</h2>
-          <button
-            type="button"
-            aria-disabled={opening}
-            onClick={() => {
-              if (!opening) dialog.current?.close()
-            }}
-          >
-            Close
+    <dialog
+      ref={dialog}
+      className={s.drawer}
+      aria-labelledby="document-library-title"
+      onKeyDown={(event) => event.stopPropagation()}
+      onCancel={(event) => {
+        if (opening) event.preventDefault()
+      }}
+    >
+      <header className={s.header}>
+        <h2 id="document-library-title">Documents</h2>
+        <button
+          type="button"
+          aria-disabled={opening}
+          onClick={() => {
+            if (!opening) dialog.current?.close()
+          }}
+        >
+          Close
+        </button>
+      </header>
+      {opening && <p role="status">Opening document…</p>}
+      {error && <p role="alert">{error}</p>}
+      {listing.kind === 'loading' && <p role="status">Loading saved documents…</p>}
+      {listing.kind === 'error' && (
+        <>
+          <p role="alert">Could not load saved documents.</p>
+          <button type="button" onClick={() => void loadList()}>
+            Retry
           </button>
-        </header>
-        {opening && <p role="status">Opening document…</p>}
-        {error && <p role="alert">{error}</p>}
-        {listing.kind === 'loading' && <p role="status">Loading saved documents…</p>}
-        {listing.kind === 'error' && (
-          <>
-            <p role="alert">Could not load saved documents.</p>
-            <button type="button" onClick={() => void loadList()}>
-              Retry
-            </button>
-          </>
-        )}
-        {listing.kind === 'ready' && listing.notice && <p role="status">{listing.notice}</p>}
-        {listing.kind === 'ready' &&
-          (listing.rows.length ? (
-            <ul className={s.list}>
-              {listing.rows.map(({ id, boards }) => (
-                <li key={id} className={s.row}>
-                  <div>
-                    <strong>Untitled</strong>
-                    {id === active && ' · Active'}
-                    <small title={id}>
-                      {boards.join(', ')} · {id.slice(0, 8)}
-                    </small>
-                  </div>
-                  {id !== active && (
-                    <button
-                      type="button"
-                      aria-label={`Open Untitled (${boards.join(', ')} · ${id.slice(0, 8)})`}
-                      aria-disabled={opening || editing}
-                      onClick={() => {
-                        if (!opening && !editing) void open(id)
-                      }}
-                    >
-                      Open
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p role="status">No saved documents yet.</p>
-          ))}
-      </dialog>
-    </>
+        </>
+      )}
+      {listing.kind === 'ready' && listing.notice && <p role="status">{listing.notice}</p>}
+      {listing.kind === 'ready' &&
+        (listing.rows.length ? (
+          <ul className={s.list}>
+            {listing.rows.map(({ id, boards }) => (
+              <li key={id} className={s.row}>
+                <div>
+                  <strong>Untitled</strong>
+                  {id === active && ' · Active'}
+                  <small title={id}>
+                    {boards.join(', ')} · {id.slice(0, 8)}
+                  </small>
+                </div>
+                {id !== active && (
+                  <button
+                    type="button"
+                    aria-label={`Open Untitled (${boards.join(', ')} · ${id.slice(0, 8)})`}
+                    aria-disabled={opening || editing}
+                    onClick={() => {
+                      if (!opening && !editing) void open(id)
+                    }}
+                  >
+                    Open
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p role="status">No saved documents yet.</p>
+        ))}
+    </dialog>
   )
 }
