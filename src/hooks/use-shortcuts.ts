@@ -1,3 +1,4 @@
+import { duplicateArtboard } from '../core/commands/artboards'
 import { useEffect } from 'react'
 import {
   activeBoard,
@@ -146,9 +147,19 @@ const BINDINGS: readonly Binding[] = [
     cmd: true,
     repeat: false,
     run: (store) => {
-      const { selection } = store.getState()
-      const doc = activeContent(store.getState())
-      if (selection.shapeIds.length > 0) store.dispatch(duplicateSelection(doc, selection))
+      const state = store.getState()
+      const { selection, selectedBoardId, tx } = state
+      if (tx) return
+      if (selectedBoardId !== null) {
+        if (!store.isArtworkBusy()) {
+          store.dispatch({
+            ...duplicateArtboard(state.doc, selectedBoardId),
+            selectBoardAfter: true,
+          })
+        }
+      } else if (selection.shapeIds.length > 0) {
+        store.dispatch(duplicateSelection(activeContent(state), selection))
+      }
     },
   },
   // A selected segment takes priority over deleting its owner.

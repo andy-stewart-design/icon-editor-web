@@ -18,6 +18,7 @@ export type Command = {
   recipe: Recipe
   selectionAfter?: Selection
   activeBoardAfter?: string
+  selectBoardAfter?: boolean
 }
 
 export type GestureFinish = { recipe: Recipe; activeBoardAfter: string }
@@ -42,14 +43,15 @@ export function createCommands(
   }
 
   // Records one entry and notifies, unless the recipe left the doc reference unchanged.
-  const record = (entry: HistoryEntry, endGesture = false): void => {
+  const record = (entry: HistoryEntry, endGesture = false, selectBoardAfter = false): void => {
     const patch = endGesture ? { tx: null } : {}
     const { history, selectedBoardId } = api.getState()
     const selection = {
       selection: entry.selectionAfter,
       selectedBoardId:
-        selectedBoardId === entry.boardAfterId && !hasArtworkSelection(entry.selectionAfter)
-          ? selectedBoardId
+        (selectBoardAfter || selectedBoardId === entry.boardAfterId) &&
+        !hasArtworkSelection(entry.selectionAfter)
+          ? entry.boardAfterId
           : null,
     }
     if (entry.before === entry.after) {
@@ -78,15 +80,19 @@ export function createCommands(
       after,
       boardAfterId,
     )
-    record({
-      boardBeforeId: activeBoardId,
-      boardAfterId,
-      label: command.label,
-      before: doc,
-      after,
-      selectionBefore,
-      selectionAfter,
-    })
+    record(
+      {
+        boardBeforeId: activeBoardId,
+        boardAfterId,
+        label: command.label,
+        before: doc,
+        after,
+        selectionBefore,
+        selectionAfter,
+      },
+      false,
+      command.selectBoardAfter,
+    )
   }
 
   const cancel = (): void => {

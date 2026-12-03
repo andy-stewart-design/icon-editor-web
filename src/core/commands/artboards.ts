@@ -66,6 +66,19 @@ export function prepareArtboardCopy(doc: IconDoc, source: Artboard, name = `${so
   )
 }
 
+export function pasteArtboard(doc: IconDoc, activeId: string, source: Artboard): Command {
+  const { board, command } = prepareArtboardInsertion(
+    doc,
+    activeId,
+    source.name,
+    source.size,
+    source.shapes.map(cloneWithNewIds),
+    'Paste artboard',
+    source,
+  )
+  return { ...command, activeBoardAfter: board.id, selectBoardAfter: true }
+}
+
 export function addArtboard(doc: IconDoc, activeId: string): Command {
   const names = new Set(doc.boards.map((board) => board.name))
   let number = 1

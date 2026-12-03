@@ -10,7 +10,8 @@ import {
   type Selection,
 } from './history'
 import { captureClipboard, pasteClipboard, type Clipboard } from './commands/clipboard'
-import { artboardFor, boardContent, type IconDoc } from './model'
+import { deleteArtboard, pasteArtboard } from './commands/artboards'
+import { artboardFor, boardContent, type Artboard, type IconDoc } from './model'
 import type { LoadResult, SaveStatus } from './persistence'
 import { boardViewport, screenToDoc, type Size, type Viewport } from './viewport'
 
@@ -172,7 +173,7 @@ export function createEditorStore(initialDoc: IconDoc): EditorStore {
       }
     }
   }
-  let clipboard: Clipboard | undefined
+  let clipboard: Clipboard | { kind: 'board'; board: Artboard } | undefined
   // Preserve the distinction between an invalid node pick and a whole-shape pick for copy/cut.
   // Paste still uses the live, pruned selection to pick its destination.
   const invalidNodePicks = new WeakSet<Selection>()
@@ -217,11 +218,27 @@ export function createEditorStore(initialDoc: IconDoc): EditorStore {
     clipboard: (action) => {
       const state = api.getState()
       const { selection, ui, tx } = state
+      if (tx || (state.selectedBoardId !== null && isArtworkBusy())) return
+      if (action === 'paste' && clipboard?.kind === 'board') {
+        if (!isArtworkBusy())
+          commands.dispatch(pasteArtboard(state.doc, state.activeBoardId, clipboard.board))
+        return
+      }
+      if (action !== 'paste' && state.selectedBoardId !== null) {
+        if (action === 'cut' && state.doc.boards.length === 1) return
+        const board = state.doc.boards.find(({ id }) => id === state.selectedBoardId)
+        if (!board) return
+        // Committed boards are immutable snapshots, including their nested artwork.
+        clipboard = { kind: 'board', board }
+        if (action === 'cut') commands.dispatch(deleteArtboard())
+        return
+      }
+      // Artwork payloads paste into the active board, even with explicit board selection.
+      // Empty artwork selections on copy/cut leave the existing clipboard intact.
       const doc = activeContent(state)
-      if (tx) return
       const nodeSelect = isNodeSelect(ui)
       if (action === 'paste') {
-        if (!clipboard) return
+        if (!clipboard || clipboard.kind === 'board') return
         const payload = clipboard
         const { width, height } = ui.canvasSize
         // Keep the original placement until the canvas has a visible area.
