@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useShortcuts } from '../../hooks/use-shortcuts'
 import { EditorContext } from '../../hooks/use-editor'
 import { installDevTools } from '../../platform/dev-tools'
-import { loadSession, startPersistence, type Session } from '../../platform/persistence'
+import { loadSession, watchPageVisibility, type Session } from '../../platform/persistence'
 import Canvas from '../canvas'
 import Notices from '../notices'
 import PropertiesPanel from '../properties-panel'
@@ -37,7 +37,7 @@ export default function App({ takeLaunchLink }: { takeLaunchLink: () => string |
   useEffect(() => {
     if (!session) return
     if (import.meta.env.DEV) installDevTools(session.store)
-    return startPersistence(session.store, session.kv)
+    return watchPageVisibility(session)
   }, [session])
 
   useEffect(() => {
@@ -64,7 +64,7 @@ export default function App({ takeLaunchLink }: { takeLaunchLink: () => string |
       <AgentContext value={agent}>
         <Shortcuts />
         <main ref={shellRef} className={s.appShell}>
-          <Toolbar />
+          <Toolbar session={session} />
           <div className={s.workspace}>
             <Canvas shellRef={shellRef} />
             <PropertiesPanel />
