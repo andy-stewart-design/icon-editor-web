@@ -1,6 +1,6 @@
 import { Popover } from '@base-ui/react/popover'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { addArtboard } from '../../core'
 import type { Session } from '../../platform/persistence'
 import DocumentLibraryDialog from '../document-library-dialog'
@@ -58,6 +58,11 @@ export default function Toolbar({ session }: { session: Session }) {
 
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
+  const popoverRef = useRef<Popover.Root.Actions>(null)
+
+  function closeMenu() {
+    popoverRef.current?.close()
+  }
 
   async function newDocument() {
     setCreating(true)
@@ -78,7 +83,7 @@ export default function Toolbar({ session }: { session: Session }) {
   return (
     <div className={s.toolbar}>
       <div className={s.column}>
-        <Popover.Root>
+        <Popover.Root actionsRef={popoverRef}>
           <Popover.Trigger className={s.trigger} aria-label="Open menu">
             <IconMenu size={16} />
           </Popover.Trigger>
@@ -88,20 +93,24 @@ export default function Toolbar({ session }: { session: Session }) {
                 <Popover.Viewport className={s.viewport}>
                   <button
                     className={s.action}
-                    disabled={editing || creating}
-                    onClick={() => void newDocument()}
-                  >
-                    New document
-                  </button>
-                  <button
-                    className={s.action}
                     disabled={editing}
                     onClick={() => {
                       const { doc, activeBoardId } = store.getState()
                       store.dispatch(addArtboard(doc, activeBoardId))
+                      closeMenu()
                     }}
                   >
                     Add artboard
+                  </button>
+                  <button
+                    className={s.action}
+                    disabled={editing || creating}
+                    onClick={() => {
+                      newDocument()
+                      closeMenu()
+                    }}
+                  >
+                    New document
                   </button>
                   <hr className={s.hr} />
                   <Checkbox
