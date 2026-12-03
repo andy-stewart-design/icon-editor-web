@@ -1,4 +1,5 @@
-import { createDefaultDoc, parseIconDoc, type IconDoc } from './model'
+import { boardContent, createDefaultDoc, parseIconDoc, type IconDoc } from './model'
+import { serializeSvg } from './serialize'
 
 // Minimal async key-value port; the browser adapter (IndexedDB) lives in src/platform.
 export interface KeyValueStore {
@@ -21,7 +22,22 @@ export async function listDocuments(kv: Pick<DocumentStore, 'documentRows'>) {
   const rows = await kv.documentRows()
   return rows.flatMap(([key, raw]) => {
     const doc = key.startsWith('doc:') ? decodeRow(key, raw) : null
-    return doc ? [{ id: doc.id, boards: doc.boards.map((board) => board.name) }] : []
+    if (!doc) return []
+    // An open single-node subpath only moves the pen; it draws nothing.
+    const firstArtwork = doc.boards.find((board) =>
+      board.shapes.some((shape) =>
+        shape.subpaths.some(
+          ({ nodes, closed }) => nodes.length > 1 || (closed && nodes.length > 0),
+        ),
+      ),
+    )
+    return [
+      {
+        id: doc.id,
+        boards: doc.boards.map((board) => board.name),
+        previewSvg: firstArtwork ? serializeSvg(boardContent(firstArtwork)) : null,
+      },
+    ]
   })
 }
 

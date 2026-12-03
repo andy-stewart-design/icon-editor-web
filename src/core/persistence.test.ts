@@ -5,7 +5,7 @@ import type { ToolEvent } from './tools/types'
 import { serializeSvg } from './serialize'
 import { artboardWorkspace, contentOfFirstBoard } from './test-fixtures/artboard-workspace'
 import { describe, expect, it } from 'vitest'
-import { createDefaultDoc, type Artboard, type IconDoc } from './model'
+import { boardContent, createDefaultDoc, type Artboard, type IconDoc } from './model'
 import {
   CURRENT_KEY,
   createAutosave,
@@ -377,9 +377,31 @@ it('lists only readable, matching document rows without rewriting legacy data', 
       documentRows: async () => [...kv.data],
     }),
   ).toEqual([
-    { id: 'legacy', boards: ['Artboard 1'] },
-    { id: 'modern', boards: ['Artboard 1'] },
+    { id: 'legacy', boards: ['Artboard 1'], previewSvg: legacyIconSvg },
+    { id: 'modern', boards: ['Artboard 1'], previewSvg: null },
   ])
   expect(await readDocument(kv, 'wrong')).toBeNull()
   expect(kv.writes).toEqual([])
+})
+
+it('previews the first artboard with drawable paths in saved order', async () => {
+  const doc = docWith('preview')
+  const [first, second] = artboardWorkspace.boards
+  const [shape] = first.shapes
+  const [subpath] = shape.subpaths
+  const moveOnly = {
+    ...first,
+    id: 'move-only',
+    shapes: [
+      {
+        ...shape,
+        id: 'move-only-shape',
+        subpaths: [{ ...subpath, nodes: subpath.nodes.slice(0, 1) }],
+      },
+    ],
+  }
+  doc.boards.push(moveOnly, second, first)
+
+  const [row] = await listDocuments({ documentRows: async () => [[docKey(doc.id), doc]] })
+  expect(row.previewSvg).toBe(serializeSvg(boardContent(second)))
 })

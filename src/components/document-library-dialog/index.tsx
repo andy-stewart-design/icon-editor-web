@@ -4,11 +4,12 @@ import { SavedDocumentUnavailableError, type Session } from '../../platform/pers
 import s from './styles.module.css'
 import IconClose from '../core/icons/close'
 
-type Rows = Awaited<ReturnType<Session['list']>>
+type SavedRow = Awaited<ReturnType<Session['list']>>[number]
+type Row = Omit<SavedRow, 'previewSvg'> & { previewSrc?: string }
 type Listing =
   | { kind: 'loading' }
   | { kind: 'error' }
-  | { kind: 'ready'; rows: Rows; notice: string }
+  | { kind: 'ready'; rows: Row[]; notice: string }
 
 export type DocumentLibraryActions = { show: () => void }
 
@@ -32,8 +33,13 @@ export default function DocumentLibraryDialog({
     setError('')
     setListing({ kind: 'loading' })
     try {
-      const rows = await session.list()
-      if (request.current === token) setListing({ kind: 'ready', rows, notice })
+      const saved = await session.list()
+      if (request.current !== token) return
+      const rows = saved.map(({ previewSvg, ...row }) => ({
+        ...row,
+        previewSrc: previewSvg ? `data:image/svg+xml,${encodeURIComponent(previewSvg)}` : undefined,
+      }))
+      setListing({ kind: 'ready', rows, notice })
     } catch {
       if (request.current === token) setListing({ kind: 'error' })
     }
@@ -102,8 +108,11 @@ export default function DocumentLibraryDialog({
       {listing.kind === 'ready' &&
         (listing.rows.length ? (
           <ul className={s.list}>
-            {listing.rows.map(({ id, boards }) => (
+            {listing.rows.map(({ id, boards, previewSrc }) => (
               <li key={id} className={s.row}>
+                {previewSrc && (
+                  <img className={s.thumbnail} src={previewSrc} alt="" loading="lazy" />
+                )}
                 <div>
                   {id !== active ? (
                     <button
