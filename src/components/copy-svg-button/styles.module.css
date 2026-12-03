@@ -6,9 +6,9 @@
   font-size: 0.8125rem;
   font-weight: 500;
   padding: 0.2rem 0.6rem;
-  border: 1px solid #c4c4c4;
+  border: 1px solid var(--color-border-subtle);
   border-radius: 4px;
-  background: #fff;
+  background: var(--color-background-primary);
   color: inherit;
   cursor: pointer;
 }

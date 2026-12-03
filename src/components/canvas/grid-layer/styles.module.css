@@ -7,8 +7,8 @@
 }
 
 .artboard {
-  fill: #fff;
-  stroke: var(--artboard-state-color, #888);
+  fill: var(--color-background-primary);
+  stroke: var(--artboard-state-color, var(--color-border-subtle));
   stroke-width: 1px;
 }
 

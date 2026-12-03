@@ -69,3 +69,48 @@
 #root {
   isolation: isolate;
 }
+
+/* TOKENS */
+
+:where(html) {
+  --theme-default-background-primary: #ffffff;
+  --theme-default-background-secondary: #fafafa;
+  --theme-default-background-tertiary: #efefef;
+  --theme-default-background-inverse-primary: var(--theme-default-foreground-primary);
+  --theme-default-foreground-primary: #000000;
+  --theme-default-foreground-secondary: #999999;
+  --theme-default-foreground-inverse-primary: var(--theme-default-background-primary);
+  --theme-default-border-subtle: #d4d4d4;
+  --theme-default-border-strong: var(--theme-default-foreground-primary);
+}
+
+/*@media (prefers-color-scheme: dark) {
+  :where(html) {
+    --theme-default-background-primary: #000;
+    --theme-default-background-secondary: #0f0f0f;
+    --theme-default-background-tertiary: #1a1a1a;
+    --theme-default-background-inverse-primary: var(--theme-default-foreground-primary);
+    --theme-default-foreground-primary: #ffffff;
+    --theme-default-foreground-primary: #cccccc;
+    --theme-default-foreground-inverse-primary: var(--theme-default-background-primary);
+    --theme-default-border-subtle: #333333;
+    --theme-default-border-strong: var(--theme-default-foreground-primary);
+  }
+}*/
+
+:where(html) {
+  background: var(--color-background-primary);
+  color: var(--color-foreground-primary);
+}
+
+:where(html, [data-theme], [data-scope='default']) {
+  --color-background-primary: var(--theme-default-background-primary);
+  --color-background-secondary: var(--theme-default-background-secondary);
+  --color-background-tertiary: var(--theme-default-background-tertiary);
+  --color-background-inverse-primary: var(--theme-default-background-inverse-primary);
+  --color-foreground-primary: var(--theme-default-foreground-primary);
+  --color-foreground-secondary: var(--theme-default-foreground-secondary);
+  --color-foreground-inverse-primary: var(--theme-default-foreground-inverse-primary);
+  --color-border-subtle: var(--theme-default-border-subtle);
+  --color-border-strong: var(--theme-default-border-strong);
+}

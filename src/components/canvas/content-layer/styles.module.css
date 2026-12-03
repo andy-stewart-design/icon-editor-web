@@ -1,5 +1,5 @@
 .content {
   position: absolute;
-  color: #111;
+  color: var(--color-foreground-primary);
   pointer-events: none;
 }
