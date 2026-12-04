@@ -74,3 +74,11 @@ read-only. To allow edits to the active board, check **Agent can edit** in
 Properties. Agent-created boards start editable. Grants reset on disconnect,
 reconnect, reload, or workspace replacement. Use **Agent → Disconnect** to
 end the connection.
+
+### Document library storage
+
+The document library uses local browser storage. Keep one editor tab open when
+managing documents: tabs do not coordinate their workspaces or autosaves. A
+second tab can change the startup document or save a document after another tab
+deletes it. Deleting the active workspace updates the stored document and startup
+pointer together, and checks the proposed destination again before committing.

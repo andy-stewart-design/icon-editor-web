@@ -1,11 +1,24 @@
 import { type Ref, useImperativeHandle, useRef, useState } from 'react'
 import { useEditor } from '../../hooks/use-editor'
-import { SavedDocumentUnavailableError, type Session } from '../../platform/persistence'
+import {
+  planDeletion,
+  SavedDocumentUnavailableError,
+  type Session,
+} from '../../platform/persistence'
+import DeleteDocumentDialog, { type DeleteDocumentRequest } from '../delete-document-dialog'
+import { documentLabel } from './document-label'
 import s from './styles.module.css'
 import IconClose from '../core/icons/close'
 
 type SavedRow = Awaited<ReturnType<Session['list']>>[number]
 type Row = Omit<SavedRow, 'previewSvg'> & { previewSrc?: string }
+function toRow({ previewSvg, ...row }: SavedRow): Row {
+  return {
+    ...row,
+    previewSrc: previewSvg ? `data:image/svg+xml,${encodeURIComponent(previewSvg)}` : undefined,
+  }
+}
+
 type Listing =
   | { kind: 'loading' }
   | { kind: 'error' }
@@ -21,6 +34,8 @@ export default function DocumentLibraryDialog({
   ref: Ref<DocumentLibraryActions>
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const closeLibrary = useRef<HTMLButtonElement>(null)
+  const [deletion, setDeletion] = useState<DeleteDocumentRequest | null>(null)
   const request = useRef(0)
   const [listing, setListing] = useState<Listing>({ kind: 'loading' })
   const [opening, setOpening] = useState(false)
@@ -35,11 +50,7 @@ export default function DocumentLibraryDialog({
     try {
       const saved = await session.list()
       if (request.current !== token) return
-      const rows = saved.map(({ previewSvg, ...row }) => ({
-        ...row,
-        previewSrc: previewSvg ? `data:image/svg+xml,${encodeURIComponent(previewSvg)}` : undefined,
-      }))
-      setListing({ kind: 'ready', rows, notice })
+      setListing({ kind: 'ready', rows: saved.map(toRow), notice })
     } catch {
       if (request.current === token) setListing({ kind: 'error' })
     }
@@ -70,73 +81,120 @@ export default function DocumentLibraryDialog({
   }))
 
   return (
-    <dialog
-      ref={dialog}
-      className={s.drawer}
-      aria-labelledby="document-library-title"
-      onKeyDown={(event) => event.stopPropagation()}
-      onCancel={(event) => {
-        if (opening) event.preventDefault()
-      }}
-    >
-      <header className={s.header}>
-        <h2 id="document-library-title" className={s.heading}>
-          Documents
-        </h2>
-        <button
-          className={s.close}
-          aria-label="Close document library"
-          aria-disabled={opening}
-          onClick={() => {
-            if (!opening) dialog.current?.close()
-          }}
-        >
-          <IconClose size={12} />
-        </button>
-      </header>
-      {error && <p role="alert">{error}</p>}
-      {listing.kind === 'loading' && <p role="status">Loading saved documents…</p>}
-      {listing.kind === 'error' && (
-        <>
-          <p role="alert">Could not load saved documents.</p>
-          <button type="button" onClick={() => void loadList()}>
-            Retry
+    <>
+      <dialog
+        ref={dialog}
+        className={s.drawer}
+        aria-labelledby="document-library-title"
+        onKeyDown={(event) => {
+          event.stopPropagation()
+          if (event.key === 'Escape' && event.repeat) event.preventDefault()
+        }}
+        onCancel={(event) => {
+          if (opening || deletion) event.preventDefault()
+        }}
+      >
+        <header className={s.header}>
+          <h2 id="document-library-title" className={s.heading}>
+            Documents
+          </h2>
+          <button
+            ref={closeLibrary}
+            className={s.close}
+            aria-label="Close document library"
+            aria-disabled={opening}
+            onClick={() => {
+              if (!opening) dialog.current?.close()
+            }}
+          >
+            <IconClose size={12} />
           </button>
-        </>
-      )}
-      {listing.kind === 'ready' && listing.notice && <p role="status">{listing.notice}</p>}
-      {listing.kind === 'ready' &&
-        (listing.rows.length ? (
-          <ul className={s.list}>
-            {listing.rows.map(({ id, boards, previewSrc }) => (
-              <li key={id} className={s.row}>
-                {previewSrc ? (
-                  <img className={s.thumbnail} src={previewSrc} alt="" loading="lazy" />
-                ) : (
-                  <div className={s.thumbnail} />
-                )}
-                <div>
-                  {id !== active ? (
+        </header>
+        {error && <p role="alert">{error}</p>}
+        {listing.kind === 'loading' && <p role="status">Loading saved documents…</p>}
+        {listing.kind === 'error' && (
+          <>
+            <p role="alert">Could not load saved documents.</p>
+            <button type="button" onClick={() => void loadList()}>
+              Retry
+            </button>
+          </>
+        )}
+        {listing.kind === 'ready' && listing.notice && <p role="status">{listing.notice}</p>}
+        {listing.kind === 'ready' &&
+          (listing.rows.length ? (
+            <ul className={s.list}>
+              {listing.rows.map((row) => {
+                const { id, previewSrc } = row
+                return (
+                  <li key={id} className={s.row}>
+                    {previewSrc ? (
+                      <img className={s.thumbnail} src={previewSrc} alt="" loading="lazy" />
+                    ) : (
+                      <div className={s.thumbnail} />
+                    )}
+                    <div>
+                      {id !== active ? (
+                        <button
+                          className={s.title}
+                          aria-label={`Open ${documentLabel(row)}`}
+                          aria-disabled={opening || editing}
+                          onClick={() => {
+                            if (!opening && !editing) void open(id)
+                          }}
+                        >
+                          Untitled
+                        </button>
+                      ) : (
+                        <p className={s.title}>Untitled {id === active && <span>Active</span>}</p>
+                      )}
+                    </div>
                     <button
-                      className={s.title}
-                      aria-label={`Open Untitled (${boards.join(', ')} · ${id.slice(0, 8)})`}
-                      aria-disabled={opening || editing}
-                      onClick={() => {
-                        if (!opening && !editing) void open(id)
+                      type="button"
+                      className={s.delete}
+                      aria-label={`Delete ${documentLabel(row)}`}
+                      disabled={opening || (id === active && editing)}
+                      onClick={(event) => {
+                        event.currentTarget.focus({ preventScroll: true })
+                        setDeletion({
+                          label: documentLabel(row),
+                          expected: planDeletion(id, active, listing.rows).plan,
+                          trigger: event.currentTarget,
+                        })
                       }}
                     >
-                      Untitled
+                      Delete
                     </button>
-                  ) : (
-                    <p className={s.title}>Untitled {id === active && <span>Active</span>}</p>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p role="status">No saved documents yet.</p>
-        ))}
-    </dialog>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <p role="status">No saved documents yet.</p>
+          ))}
+      </dialog>
+      {deletion && (
+        <DeleteDocumentDialog
+          session={session}
+          request={deletion}
+          onDismiss={() => setDeletion(null)}
+          onDeleted={(id, blank) => {
+            closeLibrary.current?.focus({ preventScroll: true })
+            setDeletion(null)
+            setListing((current) => {
+              if (current.kind !== 'ready') return current
+              const rows = current.rows.filter((row) => row.id !== id)
+              if (blank) rows.push(toRow(blank))
+              return { kind: 'ready', rows, notice: '' }
+            })
+          }}
+          onMissing={(notice) => {
+            closeLibrary.current?.focus({ preventScroll: true })
+            setDeletion(null)
+            void loadList(notice)
+          }}
+        />
+      )}
+    </>
   )
 }

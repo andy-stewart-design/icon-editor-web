@@ -1,0 +1,133 @@
+<!--
+Browser smoke regression (use a fresh Chrome profile and a disposable localhost port;
+this creates and deletes documents in that origin's IndexedDB).
+Run pnpm build, copy dist to a temporary directory, append this snippet to the copy
+of index.html, then serve that directory with python3 -m http.server. Open it in
+Chrome and check document.body.dataset.smoke for PASS or a failure message.
+-->
+<script type="module">
+const assert = (ok, message) => { if (!ok) throw Error(message) }
+const wait = async (fn) => {
+  for (let i = 0; i < 200; i++) {
+    const result = fn()
+    if (result) return result
+    await new Promise(r => setTimeout(r, 20))
+  }
+  throw Error('Timed out: ' + document.body.innerText)
+}
+const button = (text, root = document) => [...root.querySelectorAll('button')].find(b => b.textContent.trim() === text)
+const menu = async (text) => {
+
+  document.querySelector('[aria-label="Open menu"]').click()
+  ;(await wait(() => button(text))).click()
+}
+const dbRequest = (req) => new Promise((resolve, reject) => {
+  req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error)
+})
+const read = (key) => dbRequest(db.transaction('kv').objectStore('kv').get(key))
+const dialog = () => document.querySelector('dialog[aria-labelledby="delete-document-title"][open]')
+let db
+try {
+  await wait(() => document.querySelector('[aria-label="Open menu"]'))
+  db = await dbRequest(indexedDB.open('icon-editor', 1))
+  let previous
+  for (let i = 0; i < 100 && !previous; i++) {
+    previous = await read('current')
+    if (!previous) await new Promise(r => setTimeout(r, 20))
+  }
+  assert(previous, 'Initial document was not persisted')
+  await menu('New document')
+  await new Promise(r => setTimeout(r, 500))
+  const active = await read('current')
+  assert(active !== previous, 'New did not switch')
+  await menu('All documents')
+  const opener = (id) => [...document.querySelectorAll('button[aria-label^="Delete Untitled"]')].find(b => b.getAttribute('aria-label').includes(id.slice(0,8)))
+  const inactiveOpener = await wait(() => opener(previous))
+  const transaction = IDBDatabase.prototype.transaction
+  let preflightTransactions = 0
+  IDBDatabase.prototype.transaction = function (...args) {
+    preflightTransactions++
+    return transaction.apply(this, args)
+  }
+  let modal
+  try {
+    inactiveOpener.click()
+    modal = await wait(dialog)
+    assert(preflightTransactions === 0, 'Opening confirmation touched IndexedDB')
+  } finally {
+    IDBDatabase.prototype.transaction = transaction
+  }
+  assert(button('Cancel', modal) && button('Delete', modal) && !modal.querySelector('[role=alert]'), 'Inactive prompt missing normal controls')
+  const drawer = document.querySelector('dialog[aria-labelledby="document-library-title"]')
+  const closeDrawer = drawer.querySelector('[aria-label="Close document library"]')
+  assert(drawer.open && document.activeElement === button('Cancel', modal), 'Stack or initial focus is wrong')
+  button('Cancel', modal).click()
+  await wait(() => !dialog())
+  assert(drawer.open && document.activeElement === inactiveOpener, 'Cancel did not restore trigger focus')
+  inactiveOpener.click()
+  modal = await wait(dialog)
+  // requestClose uses the same cancel event as native Escape.
+  modal.requestClose()
+  await wait(() => !dialog())
+  assert(drawer.open && document.activeElement === inactiveOpener, 'Native cancel did not restore trigger focus')
+  opener(active).click()
+  modal = await wait(dialog)
+  assert(button('Delete', modal) && modal.innerText.includes(previous.slice(0,8)), 'Active prompt missing destination')
+  const other = 'chrome-smoke-added'
+  const template = await read('doc:' + previous)
+  // Start the write only after obtaining the document; a transaction cannot be held across awaits.
+  const write = db.transaction('kv', 'readwrite')
+  write.objectStore('kv').put({...template, id: other, savedEditAt: Date.now() + 10000}, 'doc:' + other)
+  await new Promise((resolve, reject) => { write.oncomplete = resolve; write.onabort = () => reject(write.error) })
+  button('Delete', modal).click()
+  await wait(() => modal.querySelector('[role=alert]'))
+  assert(modal.innerText.includes(other.slice(0,8)), 'Did not update destination')
+  assert(await read('current') === active && await read('doc:' + active), 'First confirmation modified DB')
+  button('Delete', modal).click()
+  await wait(() => !dialog())
+  assert(drawer.open && document.activeElement === closeDrawer, 'Deletion did not move focus to drawer close')
+  assert(await read('current') === other && !await read('doc:' + active), 'Confirmed active deletion did not commit')
+  opener(previous).click()
+  modal = await wait(dialog)
+  IDBDatabase.prototype.transaction = function (...args) {
+    const tx = transaction.apply(this, args)
+    if (args[1] === 'readwrite') queueMicrotask(() => tx.abort())
+    return tx
+  }
+  try {
+    button('Delete', modal).click()
+    await wait(() => modal.querySelector('[role=alert]'))
+    assert(modal.innerText.includes('Could not delete the document'), 'Missing action error')
+    assert(button('Cancel', modal) && button('Delete', modal), 'Failure replaced normal controls')
+    assert(await read('current') === other && await read('doc:' + previous), 'Aborted deletion modified DB')
+  } finally {
+    IDBDatabase.prototype.transaction = transaction
+  }
+  button('Delete', modal).click()
+  await wait(() => !dialog())
+  assert(await read('current') === other && !await read('doc:' + previous), 'Confirmed inactive deletion did not commit')
+  // Refresh stale rows when another writer has removed the requested document.
+  const stale = 'stale-smoke-doc'
+  const add = db.transaction('kv', 'readwrite')
+  add.objectStore('kv').put({...template, id: stale}, 'doc:' + stale)
+  await new Promise((resolve, reject) => { add.oncomplete = resolve; add.onabort = reject })
+  closeDrawer.click()
+  await menu('All documents')
+  ;(await wait(() => opener(stale))).click()
+  modal = await wait(dialog)
+  const remove = db.transaction('kv', 'readwrite')
+  remove.objectStore('kv').delete('doc:' + stale)
+  await new Promise((resolve, reject) => { remove.oncomplete = resolve; remove.onabort = reject })
+  button('Delete', modal).click()
+  await wait(() => drawer.innerText.includes('no longer available'))
+  assert(!dialog() && drawer.open && !opener(stale) && document.activeElement === closeDrawer, 'Missing row did not refresh safely')
+  ;(await wait(() => opener(other))).click()
+  modal = await wait(dialog)
+  assert(modal.innerText.includes('new blank document'), 'Missing blank destination')
+  button('Delete', modal).click()
+  await wait(() => !dialog())
+  const blank = await read('current')
+  assert(blank !== other && await read('doc:' + blank) && !await read('doc:' + other), 'Blank replacement did not commit')
+  document.body.dataset.smoke = 'PASS'
+} catch (err) { document.body.dataset.smoke = String(err) }
+</script>

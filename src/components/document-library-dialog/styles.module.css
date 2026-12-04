@@ -82,3 +82,7 @@
     color: var(--color-foreground-secondary);
   }
 }
+
+.delete {
+  margin-inline-start: auto;
+}

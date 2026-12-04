@@ -6,7 +6,12 @@ import {
   docKey,
   type DocumentStore,
 } from '../core'
-import { createSession, SavedDocumentUnavailableError } from './persistence'
+import {
+  createSession,
+  DeletePlanChangedError,
+  planDeletion,
+  SavedDocumentUnavailableError,
+} from './persistence'
 
 function setup(restored = true) {
   const initial = createDefaultDoc()
@@ -31,6 +36,10 @@ function setup(restored = true) {
       for (const key of deletes) rows.delete(key)
     },
     documentRows: async () => [...rows],
+    updateDocumentRows: async (update) => {
+      const { writes, deletes } = update([...rows])
+      await kv.batch(writes, deletes)
+    },
   }
   const store = createEditorStore(initial)
   return { initial, target, kv, rows, writes, store, session: createSession(store, kv, restored) }
@@ -52,7 +61,7 @@ it('retries failed outgoing saves and changes current only once the outgoing art
   kv.set = set
   await session.switchDocument(target.id)
   expect(writes).toEqual([docKey(initial.id), CURRENT_KEY])
-  expect(rows.get(docKey(initial.id))).toBe(edited)
+  expect(rows.get(docKey(initial.id))).toMatchObject(edited)
   expect(rows.get(CURRENT_KEY)).toBe(target.id)
   expect(store.getState().doc.id).toBe(target.id)
   expect(store.canUndo()).toBe(false)
@@ -88,7 +97,7 @@ it('keeps commits made while the pointer is being written and restores the outgo
   await session.flush()
   expect(writes).toEqual([CURRENT_KEY, CURRENT_KEY, docKey(initial.id)])
   expect(rows.get(CURRENT_KEY)).toBe(initial.id)
-  expect(rows.get(docKey(initial.id))).toBe(store.getState().doc)
+  expect(rows.get(docKey(initial.id))).toMatchObject(store.getState().doc)
   expect(store.getState().doc.boards[0].name).toBe('Late edit')
 })
 
@@ -167,7 +176,7 @@ it.each(['flush', 'switch', 'autosave'] as const)(
     await expect(session.switchDocument(target.id)).rejects.toThrow('could not be restored')
     expect(rows.get(CURRENT_KEY)).toBe(target.id)
     expect(await session.flush()).toBe(false)
-    expect(rows.get(docKey(initial.id))).toBe(store.getState().doc)
+    expect(rows.get(docKey(initial.id))).toMatchObject(store.getState().doc)
     expect(store.getState().ui.saveStatus).toBe('failing')
     blocked = false
     if (retry === 'switch') await expect(session.switchDocument(initial.id)).resolves.toBe(true)
@@ -179,7 +188,7 @@ it.each(['flush', 'switch', 'autosave'] as const)(
       await expect.poll(() => rows.get(CURRENT_KEY)).toBe(initial.id)
     }
     expect(rows.get(CURRENT_KEY)).toBe(initial.id)
-    expect(rows.get(docKey(initial.id))).toBe(store.getState().doc)
+    expect(rows.get(docKey(initial.id))).toMatchObject(store.getState().doc)
     expect(store.getState().ui.saveStatus).toBe('ok')
   },
 )
@@ -215,7 +224,7 @@ it('removes the New row when repairing a failed rollback', async () => {
   expect(await session.flush()).toBe(true)
   expect(rows.has(`doc:${staged}`)).toBe(false)
   expect(rows.get(CURRENT_KEY)).toBe(initial.id)
-  expect(rows.get(docKey(initial.id))).toBe(store.getState().doc)
+  expect(rows.get(docKey(initial.id))).toMatchObject(store.getState().doc)
 })
 
 it('waits for background initialization before scanning or switching', async () => {
@@ -276,4 +285,162 @@ it('reports storage read failures separately and allows retrying the same open',
   )
   kv.get = get
   await expect(session.switchDocument(target.id)).resolves.toBe(true)
+})
+
+it('deletes an inactive document without switching or losing pending edits', async () => {
+  const { initial, target, rows, store, session } = setup()
+  store.updateDoc('Edit', (board) => {
+    board.name = 'Keep me'
+  })
+  const workspace = store.getState().committed
+  const plan = planDeletion(target.id, initial.id, await session.list()).plan
+  expect(plan).toMatchObject({ active: false, destination: null })
+  await session.deleteDocument(plan)
+  expect(store.getState().committed).toBe(workspace)
+  expect(rows.get(CURRENT_KEY)).toBe(initial.id)
+  expect(rows.has(docKey(target.id))).toBe(false)
+  await session.flush()
+  expect(rows.get(docKey(initial.id))).toMatchObject(workspace.doc)
+})
+
+it('waits out in-flight autosave and discards pending work when deleting active', async () => {
+  const { initial, target, kv, rows, writes, store, session } = setup()
+  const plan = planDeletion(initial.id, initial.id, await session.list()).plan
+  expect(plan.destination?.id).toBe(target.id)
+  const set = kv.set
+  let release!: () => void
+  let started!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const saving = new Promise<void>((resolve) => {
+    started = resolve
+  })
+  kv.set = async (key, value) => {
+    started()
+    await gate
+    await set(key, value)
+  }
+  store.updateDoc('Edit', (board) => {
+    board.name = 'In flight'
+  })
+  const save = session.flush()
+  await saving
+  store.updateDoc('Edit again', (board) => {
+    board.name = 'Pending'
+  })
+  const deleting = session.deleteDocument(plan)
+  expect(store.isArtworkBusy()).toBe(true)
+  await expect(session.switchDocument(null)).rejects.toThrow('progress')
+  expect(rows.get(CURRENT_KEY)).toBe(initial.id)
+  release()
+  await Promise.all([save, deleting])
+  await session.flush()
+  expect(writes).toEqual([docKey(initial.id), CURRENT_KEY])
+  expect(rows.has(docKey(initial.id))).toBe(false)
+  expect(rows.get(CURRENT_KEY)).toBe(target.id)
+  expect(store.getState().doc.id).toBe(target.id)
+  expect(store.canUndo()).toBe(false)
+  expect(store.isArtworkBusy()).toBe(false)
+})
+
+it('rechecks the destination and prefers the most recently saved valid document', async () => {
+  const { initial, target, rows, store, session } = setup()
+  const legacy = createDefaultDoc()
+  const recent = createDefaultDoc()
+  rows.set(docKey(legacy.id), legacy)
+  const original = planDeletion(initial.id, initial.id, await session.list()).plan
+  expect(original.destination?.id).toBe(target.id)
+  rows.set(docKey(recent.id), { ...recent, savedEditAt: 20 })
+  rows.set(docKey('invalid'), { ...recent, savedEditAt: 30 })
+  const changed = await session.deleteDocument(original).catch((error: unknown) => error)
+  expect(changed).toBeInstanceOf(DeletePlanChangedError)
+  if (!(changed instanceof DeletePlanChangedError)) throw changed
+  expect(rows.get(CURRENT_KEY)).toBe(initial.id)
+  expect(store.getState().doc.id).toBe(initial.id)
+  const updated = changed.plan
+  expect(updated.destination?.id).toBe(recent.id)
+  await session.deleteDocument(updated)
+  expect(rows.get(CURRENT_KEY)).toBe(recent.id)
+})
+
+it('keeps the last workspace and pending edits after a failed batch, then retries into a persisted blank', async () => {
+  const { initial, target, kv, rows, store, session } = setup()
+  rows.delete(docKey(target.id))
+  rows.set(docKey('invalid'), { version: 99 })
+  const batch = kv.batch
+  kv.batch = async () => {
+    throw new Error('blocked')
+  }
+  store.updateDoc('Edit', (board) => {
+    board.name = 'Unsaved'
+  })
+  const workspace = store.getState().committed
+  const plan = planDeletion(initial.id, initial.id, await session.list()).plan
+  expect(plan.destination).toBeNull()
+  await expect(session.deleteDocument(plan)).rejects.toThrow('Could not delete')
+  expect(store.getState().committed).toBe(workspace)
+  expect(rows.get(CURRENT_KEY)).toBe(initial.id)
+  expect(rows.get(docKey(initial.id))).toBe(initial)
+  await session.flush()
+  expect(rows.get(docKey(initial.id))).toMatchObject(workspace.doc)
+  kv.batch = batch
+  const blank = await session.deleteDocument(plan)
+  expect(blank?.id).not.toBe(initial.id)
+  expect(rows.get(CURRENT_KEY)).toBe(blank?.id)
+  expect(rows.get(docKey(blank!.id))).toBe(store.getState().doc)
+  expect(rows.has(docKey(initial.id))).toBe(false)
+  expect(rows.has(docKey('invalid'))).toBe(true)
+})
+
+it('deletes active without saving pending edits after a failed New rollback', async () => {
+  const { initial, target, rows, writes, kv, store, session } = setup()
+  const batch = kv.batch
+  let blocked = true
+  kv.batch = async (entries, deletes) => {
+    if (deletes && blocked) throw new Error('blocked')
+    if (!deletes)
+      store.updateDoc('Late edit', (board) => {
+        board.name = 'Discard me'
+      })
+    await batch(entries, deletes)
+  }
+  kv.set = async (key) => {
+    writes.push(key)
+    throw new Error('artwork writes unavailable')
+  }
+  await expect(session.switchDocument(null)).rejects.toThrow('could not be restored')
+  const staged = rows.get(CURRENT_KEY) as string
+  rows.set(docKey(staged), { ...(rows.get(docKey(staged)) as object), savedEditAt: 20 })
+  writes.length = 0
+  const workspace = store.getState().committed
+  const plan = planDeletion(initial.id, initial.id, await session.list()).plan
+  expect((await session.list()).map(({ id }) => id)).not.toContain(staged)
+  expect(plan.destination?.id).toBe(target.id)
+
+  await expect(session.deleteDocument(plan)).rejects.toThrow('Could not delete')
+  expect(store.getState().committed).toBe(workspace)
+  expect(rows.get(CURRENT_KEY)).toBe(staged)
+  expect(rows.has(docKey(staged))).toBe(true)
+  expect(rows.get(docKey(initial.id))).toBe(initial)
+
+  blocked = false
+  await expect(session.deleteDocument(plan)).resolves.toBeNull()
+  expect(await session.flush()).toBe(true)
+  expect(writes).toEqual([CURRENT_KEY])
+  expect(rows.has(docKey(staged))).toBe(false)
+  expect(rows.has(docKey(initial.id))).toBe(false)
+  expect(rows.get(CURRENT_KEY)).toBe(target.id)
+  expect(store.getState().doc.id).toBe(target.id)
+})
+
+it('keeps the workspace when the selected row disappears after the confirmation opens', async () => {
+  const { initial, target, rows, store, session } = setup()
+  const { plan } = planDeletion(initial.id, initial.id, await session.list())
+  rows.delete(docKey(initial.id))
+  const workspace = store.getState().committed
+  await expect(session.deleteDocument(plan)).rejects.toBeInstanceOf(SavedDocumentUnavailableError)
+  expect(store.getState().committed).toBe(workspace)
+  expect(rows.get(CURRENT_KEY)).toBe(initial.id)
+  expect(rows.has(docKey(target.id))).toBe(true)
 })
