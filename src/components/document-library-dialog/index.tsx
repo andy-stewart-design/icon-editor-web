@@ -110,8 +110,10 @@ export default function DocumentLibraryDialog({
           <ul className={s.list}>
             {listing.rows.map(({ id, boards, previewSrc }) => (
               <li key={id} className={s.row}>
-                {previewSrc && (
+                {previewSrc ? (
                   <img className={s.thumbnail} src={previewSrc} alt="" loading="lazy" />
+                ) : (
+                  <div className={s.thumbnail} />
                 )}
                 <div>
                   {id !== active ? (
