@@ -43,6 +43,16 @@ try {
   await menu('All documents')
   const opener = (id) => [...document.querySelectorAll('button[aria-label^="Delete Untitled"]')].find(b => b.getAttribute('aria-label').includes(id.slice(0,8)))
   const inactiveOpener = await wait(() => opener(previous))
+  const drawer = document.querySelector('dialog[aria-labelledby="document-library-title"]')
+  const sections = () => [...drawer.querySelectorAll('section')]
+  const assertOpenRow = (section, id) => {
+    assert(section?.querySelector('h3').textContent === 'Open now', 'Open now is not first')
+    assert(section.contains(opener(id)), 'Active document is not pinned')
+    assert(section.querySelector('li p')?.textContent.trim() === 'Untitled' && !section.querySelector('[aria-label^="Open Untitled"]'), 'Active title is clickable or has a badge')
+  }
+  const [openSection, otherSection] = sections()
+  assertOpenRow(openSection, active)
+  assert(otherSection?.querySelector('h3').textContent === 'Other documents' && otherSection.contains(inactiveOpener), 'Inactive document is not in Other documents')
   const transaction = IDBDatabase.prototype.transaction
   let preflightTransactions = 0
   IDBDatabase.prototype.transaction = function (...args) {
@@ -58,7 +68,6 @@ try {
     IDBDatabase.prototype.transaction = transaction
   }
   assert(button('Cancel', modal) && button('Delete', modal) && !modal.querySelector('[role=alert]'), 'Inactive prompt missing normal controls')
-  const drawer = document.querySelector('dialog[aria-labelledby="document-library-title"]')
   const closeDrawer = drawer.querySelector('[aria-label="Close document library"]')
   assert(drawer.open && document.activeElement === button('Cancel', modal), 'Stack or initial focus is wrong')
   button('Cancel', modal).click()
@@ -72,7 +81,9 @@ try {
   assert(drawer.open && document.activeElement === inactiveOpener, 'Native cancel did not restore trigger focus')
   opener(active).click()
   modal = await wait(dialog)
-  assert(button('Delete', modal) && modal.innerText.includes(previous.slice(0,8)), 'Active prompt missing destination')
+  assert(button('Delete', modal) && modal.innerText.includes('open another saved document'), 'Active prompt missing destination')
+  assert(modal.querySelector('#delete-document-description').textContent.trim() === 'Delete Untitled? This cannot be undone.', 'Expected only the document title in the prompt')
+  assert(!modal.innerText.includes(active.slice(0,8)) && !modal.innerText.includes(previous.slice(0,8)), 'Prompt exposes a document ID')
   const other = 'chrome-smoke-added'
   const template = await read('doc:' + previous)
   // Start the write only after obtaining the document; a transaction cannot be held across awaits.
@@ -81,7 +92,7 @@ try {
   await new Promise((resolve, reject) => { write.oncomplete = resolve; write.onabort = () => reject(write.error) })
   button('Delete', modal).click()
   await wait(() => modal.querySelector('[role=alert]'))
-  assert(modal.innerText.includes(other.slice(0,8)), 'Did not update destination')
+  assert(modal.querySelector('[role=alert]').textContent.includes('destination changed'), 'Did not announce the destination change')
   assert(await read('current') === active && await read('doc:' + active), 'First confirmation modified DB')
   button('Delete', modal).click()
   await wait(() => !dialog())
@@ -128,6 +139,9 @@ try {
   await wait(() => !dialog())
   const blank = await read('current')
   assert(blank !== other && await read('doc:' + blank) && !await read('doc:' + other), 'Blank replacement did not commit')
+  await wait(() => opener(blank))
+  assert(sections().length === 1, 'Other documents is visible with only one saved document')
+  assertOpenRow(sections()[0], blank)
   document.body.dataset.smoke = 'PASS'
 } catch (err) { document.body.dataset.smoke = String(err) }
 </script>

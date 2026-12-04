@@ -5,11 +5,10 @@ import {
   type DeletePlan,
   type Session,
 } from '../../platform/persistence'
-import { documentLabel } from '../document-library-dialog/document-label'
 import s from './styles.module.css'
 
 export type DeleteDocumentRequest = {
-  label: string
+  title: string
   expected: DeletePlan
   trigger: HTMLButtonElement
 }
@@ -102,12 +101,14 @@ export default function DeleteDocumentDialog({
       <h2 id="delete-document-title" className={s.heading}>
         Delete document?
       </h2>
-      <p id="delete-document-description">Delete {request.label}? This cannot be undone.</p>
+      <p id="delete-document-description">
+        Delete <strong>{request.title}</strong>? This cannot be undone.
+      </p>
       {plan.active && (
         <p>
           Unsaved changes will be discarded.{' '}
           {plan.destination
-            ? `You’ll open ${documentLabel(plan.destination)}.`
+            ? 'You’ll open another saved document.'
             : 'You’ll start with a new blank document.'}
         </p>
       )}

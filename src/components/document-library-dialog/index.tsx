@@ -6,12 +6,16 @@ import {
   type Session,
 } from '../../platform/persistence'
 import DeleteDocumentDialog, { type DeleteDocumentRequest } from '../delete-document-dialog'
-import { documentLabel } from './document-label'
-import s from './styles.module.css'
 import IconClose from '../core/icons/close'
+import s from './styles.module.css'
 
 type SavedRow = Awaited<ReturnType<Session['list']>>[number]
 type Row = Omit<SavedRow, 'previewSvg'> & { previewSrc?: string }
+
+const untitledDocument = 'Untitled'
+const rowLabel = ({ id, boards }: Row) =>
+  `${untitledDocument} (${boards.join(', ')} · ${id.slice(0, 8)})`
+
 function toRow({ previewSvg, ...row }: SavedRow): Row {
   return {
     ...row,
@@ -80,6 +84,56 @@ export default function DocumentLibraryDialog({
     },
   }))
 
+  const rows = listing.kind === 'ready' ? listing.rows : []
+  const openRow = rows.find((row) => row.id === active)
+  const otherRows = rows.filter((row) => row.id !== active)
+
+  function renderRow(row: Row) {
+    const { id, previewSrc } = row
+    const isOpen = id === active
+    return (
+      <li key={id} className={isOpen ? `${s.row} ${s.openRow}` : s.row}>
+        {previewSrc ? (
+          <img className={s.thumbnail} src={previewSrc} alt="" loading="lazy" />
+        ) : (
+          <div className={s.thumbnail} />
+        )}
+        <div>
+          {!isOpen ? (
+            <button
+              className={s.title}
+              aria-label={`Open ${rowLabel(row)}`}
+              aria-disabled={opening || editing}
+              onClick={() => {
+                if (!opening && !editing) void open(id)
+              }}
+            >
+              {untitledDocument}
+            </button>
+          ) : (
+            <p className={s.title}>{untitledDocument}</p>
+          )}
+        </div>
+        <button
+          type="button"
+          className={s.delete}
+          aria-label={`Delete ${rowLabel(row)}`}
+          disabled={opening || (isOpen && editing)}
+          onClick={(event) => {
+            event.currentTarget.focus({ preventScroll: true })
+            setDeletion({
+              title: untitledDocument,
+              expected: planDeletion(id, active, rows).plan,
+              trigger: event.currentTarget,
+            })
+          }}
+        >
+          Delete
+        </button>
+      </li>
+    )
+  }
+
   return (
     <>
       <dialog
@@ -121,57 +175,23 @@ export default function DocumentLibraryDialog({
           </>
         )}
         {listing.kind === 'ready' && listing.notice && <p role="status">{listing.notice}</p>}
-        {listing.kind === 'ready' &&
-          (listing.rows.length ? (
-            <ul className={s.list}>
-              {listing.rows.map((row) => {
-                const { id, previewSrc } = row
-                return (
-                  <li key={id} className={s.row}>
-                    {previewSrc ? (
-                      <img className={s.thumbnail} src={previewSrc} alt="" loading="lazy" />
-                    ) : (
-                      <div className={s.thumbnail} />
-                    )}
-                    <div>
-                      {id !== active ? (
-                        <button
-                          className={s.title}
-                          aria-label={`Open ${documentLabel(row)}`}
-                          aria-disabled={opening || editing}
-                          onClick={() => {
-                            if (!opening && !editing) void open(id)
-                          }}
-                        >
-                          Untitled
-                        </button>
-                      ) : (
-                        <p className={s.title}>Untitled {id === active && <span>Active</span>}</p>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      className={s.delete}
-                      aria-label={`Delete ${documentLabel(row)}`}
-                      disabled={opening || (id === active && editing)}
-                      onClick={(event) => {
-                        event.currentTarget.focus({ preventScroll: true })
-                        setDeletion({
-                          label: documentLabel(row),
-                          expected: planDeletion(id, active, listing.rows).plan,
-                          trigger: event.currentTarget,
-                        })
-                      }}
-                    >
-                      Delete
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          ) : (
-            <p role="status">No saved documents yet.</p>
-          ))}
+        {openRow && (
+          <section aria-labelledby="open-document-heading">
+            <h3 id="open-document-heading" className={s.sectionHeading}>
+              Open now
+            </h3>
+            <ul className={s.list}>{renderRow(openRow)}</ul>
+          </section>
+        )}
+        {otherRows.length > 0 && (
+          <section className={s.otherSection} aria-labelledby="other-documents-heading">
+            <h3 id="other-documents-heading" className={s.sectionHeading}>
+              Other documents
+            </h3>
+            <ul className={s.list}>{otherRows.map(renderRow)}</ul>
+          </section>
+        )}
+        {listing.kind === 'ready' && !rows.length && <p role="status">No saved documents yet.</p>}
       </dialog>
       {deletion && (
         <DeleteDocumentDialog
