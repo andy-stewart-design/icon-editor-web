@@ -7,15 +7,23 @@
 }
 
 .artboard {
-  fill: var(--color-background-primary);
-  stroke: var(--artboard-state-color, var(--color-border-subtle));
+  fill: var(--editor-color-artboard);
+  stroke: var(--ui-color-border-subtle);
   stroke-width: 1px;
+
+  &[data-artboard-state='active'] {
+    stroke: var(--ui-color-border-strong);
+  }
+
+  &[data-artboard-state='selected'] {
+    stroke: var(--editor-color-guide);
+  }
 }
 
 .grid,
 .subgrid {
   fill: none;
-  stroke: #dfdfdf;
+  stroke: var(--editor-color-pixel-grid);
   stroke-width: 1px;
   mix-blend-mode: multiply;
 }

@@ -7,8 +7,9 @@
   max-block-size: 100%;
   padding: 1rem;
   border: 0;
-  border-inline-end: 1px solid var(--color-border-subtle);
-  background: var(--color-background-secondary);
+  border-inline-end: 1px solid var(--ui-color-border-subtle);
+  background: var(--ui-color-background);
+  color: var(--ui-color-foreground-primary);
   font-size: 0.875rem;
 
   &::backdrop {
@@ -40,9 +41,14 @@
   block-size: 2rem;
   inline-size: 2rem;
   background: none;
+  color: inherit;
   border: none;
   border-radius: 100vmax;
   padding: none;
+}
+
+.error {
+  color: var(--ui-color-foreground-accent);
 }
 
 .list {
@@ -53,7 +59,7 @@
 .row {
   justify-content: flex-start;
   padding-block: 0;
-  border-block-end: 1px solid var(--color-border-subtle);
+  border-block-end: 1px solid var(--ui-color-border-subtle);
   overflow-wrap: anywhere;
 }
 
@@ -63,14 +69,15 @@
   block-size: 2rem;
   object-fit: contain;
   padding: 0.25rem;
-  background: var(--color-background-primary);
-  border: 1px solid var(--color-border-subtle);
+  background: var(--editor-color-artboard);
+  border: 1px solid var(--ui-color-border-subtle);
   border-radius: 3px;
   user-select: none;
 }
 
 .title {
   background: none;
+  color: inherit;
   border: none;
   padding: 0.75rem 0;
   font: inherit;
@@ -79,6 +86,6 @@
 
   span {
     font-size: 0.875rem;
-    color: var(--color-foreground-secondary);
+    color: var(--ui-color-foreground-secondary);
   }
 }

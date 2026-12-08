@@ -7,100 +7,99 @@
   pointer-events: none;
 }
 
-/* Same paint as serialized output (fill none, currentColor stroke), slightly translucent while drafting. */
+/* Same geometry as the artwork, slightly translucent while drafting. */
 .draft {
   fill: none;
-  stroke: #111;
   opacity: 0.6;
 }
 
 /* Translucent accent halo around the hovered shape, in the zoomed group (stroke width is set per render). */
 .hover {
   fill: none;
-  stroke: #1e7be0;
+  stroke: var(--editor-color-guide);
   stroke-opacity: 0.35;
 }
 
 /* Constant screen size: radius and stroke are in CSS px because the markers sit outside the zoomed group. */
 .snapPoint {
-  fill: #fff;
-  stroke: #1e7be0;
+  fill: var(--editor-color-artboard);
+  stroke: var(--editor-color-guide);
   stroke-width: 1.5px;
 }
 
 .snapLine {
-  stroke: #1e7be0;
+  stroke: var(--editor-color-guide);
   stroke-width: 1px;
 }
 
 /* Translucent accent fill with a 1px border; screen-space rect, so the border never scales with zoom. */
 .marquee {
-  fill: #1e7be0;
+  fill: var(--editor-color-guide);
   fill-opacity: 0.12;
-  stroke: #1e7be0;
+  stroke: var(--editor-color-guide);
   stroke-width: 1px;
 }
 
 /* Pen tool feedback, all constant screen size. */
 .anchor {
-  fill: #fff;
-  stroke: #1e7be0;
+  fill: var(--editor-color-artboard);
+  stroke: var(--editor-color-guide);
   stroke-width: 1px;
 }
 
 .anchorSelected {
-  fill: #1e7be0;
-  stroke: #1e7be0;
+  fill: var(--editor-color-guide);
+  stroke: var(--editor-color-guide);
   stroke-width: 1px;
 }
 
 .handleLine {
-  stroke: #1e7be0;
+  stroke: var(--editor-color-guide);
   stroke-width: 1px;
 }
 
 .handleDot {
-  fill: #fff;
-  stroke: #1e7be0;
+  fill: var(--editor-color-artboard);
+  stroke: var(--editor-color-guide);
   stroke-width: 1px;
 }
 
 .closeTarget {
   fill: none;
-  stroke: #1e7be0;
+  stroke: var(--editor-color-guide);
   stroke-width: 2px;
 }
 
 /* Node tool hover: ring on the anchor or handle under the pointer, and the segment under the pointer. */
 .nodeHover {
   fill: none;
-  stroke: #1e7be0;
+  stroke: var(--editor-color-guide);
   stroke-width: 1.5px;
 }
 
 /* Wider and stronger than the neutral segment outline in the node overlay, so the hovered segment takes over. */
 .segmentHover {
   fill: none;
-  stroke: #1e7be0;
+  stroke: var(--editor-color-guide);
   stroke-width: 4px;
   stroke-opacity: 0.7;
 }
 
 .penEndpoint {
-  fill: #fff;
-  stroke: #087d62;
+  fill: var(--editor-color-artboard);
+  stroke: var(--editor-color-pen-endpoint);
   stroke-width: 1.5px;
 }
 
 .penResume {
   fill: none;
-  stroke: #087d62;
+  stroke: var(--editor-color-pen-endpoint);
   stroke-width: 2px;
 }
 
 .transferTarget {
-  fill: rgb(30 123 224 / 8%);
-  stroke: #1e7be0;
+  fill: var(--editor-color-guide-fill);
+  stroke: var(--editor-color-guide);
   stroke-width: 2px;
   stroke-dasharray: 5 3;
 }

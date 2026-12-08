@@ -80,7 +80,7 @@ export default function Toolbar({ session }: { session: Session }) {
   }
 
   return (
-    <div className={s.toolbar}>
+    <div className={s.toolbar} data-mode="elevation">
       <div className={s.column}>
         <Popover.Root actionsRef={popoverRef}>
           <Popover.Trigger ref={menuTrigger} className={s.trigger} aria-label="Open menu">
@@ -88,7 +88,7 @@ export default function Toolbar({ session }: { session: Session }) {
           </Popover.Trigger>
           <Popover.Portal>
             <Popover.Positioner data-editor-portal sideOffset={2} align="start">
-              <Popover.Popup className={s.popover}>
+              <Popover.Popup className={s.popover} data-mode="overlay">
                 <Popover.Viewport className={s.viewport}>
                   <button
                     className={s.action}
@@ -156,7 +156,11 @@ export default function Toolbar({ session }: { session: Session }) {
         </Popover.Root>
         <DocumentLibraryDialog ref={libraryRef} session={session} />
         {creating && <span role="status">Creating document…</span>}
-        {error && <span role="alert">{error}</span>}
+        {error && (
+          <span role="alert" data-mode="alert" className={s.error}>
+            {error}
+          </span>
+        )}
       </div>
 
       <div className={s.column} role="group" aria-label="Drawing tool">

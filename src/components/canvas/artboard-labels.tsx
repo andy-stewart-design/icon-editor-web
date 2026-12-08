@@ -164,6 +164,7 @@ export default function ArtboardLabels({
             className={s.boardLabel}
             data-artboard-label=""
             data-artboard-state={boardStates.get(board.id)}
+            data-mode={boardStates.get(board.id) === 'selected' ? 'information' : undefined}
             aria-pressed={boardStates.get(board.id) === 'selected'}
             style={
               {

@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import {
   docToScreen,
   artboardFor,
@@ -7,6 +8,7 @@ import {
   type PathShape,
 } from '../../../core'
 import { useEditor, useActiveContent, useBoardViewport } from '../../../hooks/use-editor'
+import { LocalArtworkInk } from '../artwork-ink'
 import s from './styles.module.css'
 
 const SNAP_RING_RADIUS = 4 // screen px
@@ -17,11 +19,20 @@ const CLOSE_RING_RADIUS = 7 // screen px
 const HOVER_RING_HALF = 6 // half the side of the node hover ring, screen px
 
 // Draft markup matches the content layer: the document's stroke width, caps and joins apply unless the shape overrides them.
-function DraftPath({ shape, doc }: { shape: PathShape; doc: StrokeDefaults }) {
+function DraftPath({
+  shape,
+  doc,
+  inkId,
+}: {
+  shape: PathShape
+  doc: StrokeDefaults
+  inkId: string
+}) {
   const d = shapeAttributes(shape).find(([k]) => k === 'd')?.[1] ?? ''
   return (
     <path
       className={s.draft}
+      stroke={`url("#${inkId}") var(--editor-color-artwork)`}
       d={d}
       strokeWidth={shape.style.strokeWidth ?? doc.strokeWidth}
       strokeLinecap={shape.style.linecap ?? doc.linecap}
@@ -47,7 +58,14 @@ function HoverPath({ shape, doc, zoom }: { shape: PathShape; doc: StrokeDefaults
 // Tool feedback, drawn above the content and never serialized. The SVG covers the canvas and positions come
 // from the viewport. Draft geometry lives in a zoomed group (document units), while snap
 // markers are placed in screen pixels so they keep a constant size at any zoom.
-export default function ToolOverlay({ primitives }: { primitives: OverlayPrimitive[] }) {
+export default function ToolOverlay({
+  primitives,
+  inkSource,
+}: {
+  primitives: OverlayPrimitive[]
+  inkSource: string
+}) {
+  const inkId = useId()
   const doc = useActiveContent()
   const vp = useBoardViewport()
   const workspace = useEditor((state) => state.doc)
@@ -59,6 +77,9 @@ export default function ToolOverlay({ primitives }: { primitives: OverlayPrimiti
 
   return (
     <svg className={s.layer} aria-hidden="true">
+      {primitives.some((p) => p.kind === 'draft') && (
+        <LocalArtworkInk id={inkId} source={inkSource} screen={origin} zoom={vp.zoom} />
+      )}
       {primitives.map((p, i) => {
         if (p.kind === 'transferTarget') {
           const board = workspace.boards.find(({ id }) => id === p.boardId)
@@ -72,7 +93,7 @@ export default function ToolOverlay({ primitives }: { primitives: OverlayPrimiti
         if (p.kind === 'draft') {
           return (
             <g key={i} transform={`translate(${origin.x} ${origin.y}) scale(${vp.zoom})`}>
-              <DraftPath shape={p.shape} doc={doc} />
+              <DraftPath shape={p.shape} doc={doc} inkId={inkId} />
             </g>
           )
         }

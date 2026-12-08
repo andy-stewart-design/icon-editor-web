@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, type CSSProperties, type RefObject } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, type CSSProperties, type RefObject } from 'react'
 import { activeBoard, boardContent, initialWorkspaceViewport } from '../../core'
 import { useEditor, useEditorStore } from '../../hooks/use-editor'
 import { useArtboardResize } from '../../hooks/use-artboard-resize'
@@ -6,6 +6,7 @@ import { useToolInput } from '../../hooks/use-tool-input'
 import { useViewportInput } from '../../hooks/use-viewport-input'
 import { artboardState } from './artboard-state'
 import ArtboardLabels from './artboard-labels'
+import { ArtworkInk } from './artwork-ink'
 
 import ContentLayer from './content-layer'
 import GridLayer from './grid-layer'
@@ -24,6 +25,7 @@ export default function Canvas({ shellRef }: { shellRef: RefObject<HTMLElement |
   useArtboardResize(ref)
   const doc = useEditor((st) => st.doc)
   const board = useEditor(activeBoard)
+  const inkId = useId()
   const selectedBoardId = useEditor((st) => st.selectedBoardId)
   const boardStates = new Map(
     doc.boards.map((item) => [item.id, artboardState(item.id, board.id, selectedBoardId)]),
@@ -90,17 +92,19 @@ export default function Canvas({ shellRef }: { shellRef: RefObject<HTMLElement |
             <GridLayer key={item.id} board={item} visualState={boardStates.get(item.id)} />
           ))}
           <GridLayer board={board} gridOnly />
+          <ArtworkInk id={inkId} boards={doc.boards} />
           {doc.boards.map((item) => (
             <ContentLayer
               key={item.id}
               origin={item.origin}
+              inkSource={inkId}
               doc={item === board ? displayDoc : boardContent(item)}
             />
           ))}
           <SelectionOutline doc={displayDoc} />
           <SelectionOverlay />
           <NodeOverlay />
-          <ToolOverlay primitives={tools.primitives} />
+          <ToolOverlay primitives={tools.primitives} inkSource={inkId} />
           <ArtboardLabels canvasRef={ref} boardStates={boardStates} />
           {zoomRegion && (
             <svg className={`${s.overlay} ${s.regionZoomOverlay}`} aria-hidden="true">

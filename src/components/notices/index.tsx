@@ -12,7 +12,7 @@ export default function Notices() {
   return (
     <div className={s.stack}>
       {loadNotice === 'recovered' && (
-        <div className={s.notice} role="status">
+        <div className={s.notice} data-mode="alert" role="status">
           <p>
             Your previous document couldn&apos;t be loaded. A backup was kept and a new document was
             started.
@@ -27,7 +27,7 @@ export default function Notices() {
         </div>
       )}
       {saveStatus === 'failing' && (
-        <div className={s.notice} role="status">
+        <div className={s.notice} data-mode="alert" role="status">
           <p>
             Changes aren&apos;t being saved. Your work stays open, but it may be lost on reload.
           </p>

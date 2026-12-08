@@ -9,7 +9,7 @@ export default function PropertiesPanel() {
   const hasSelection = useEditor((e) => e.selection.shapeIds.length > 0)
 
   return (
-    <aside className={s.panel} aria-label="Properties">
+    <aside className={s.panel} data-mode="elevation" aria-label="Properties">
       <ArtboardSection />
       {hasSelection && <ShapeSection />}
       <NodeSection />

@@ -43,6 +43,7 @@ export default function FallbackDialog({ markup, onClose }: Props) {
     <dialog
       ref={ref}
       className={s.dialog}
+      data-mode="overlay"
       aria-labelledby="copy-svg-fallback-title"
       onKeyDown={stop}
       onKeyUp={stop}
@@ -54,6 +55,7 @@ export default function FallbackDialog({ markup, onClose }: Props) {
         Your browser blocked clipboard access. Select the markup below and copy it.
       </p>
       <textarea
+        data-mode="elevation"
         ref={area}
         className={s.text}
         value={markup}

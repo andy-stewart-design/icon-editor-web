@@ -9,32 +9,32 @@
 
 /* Unselected anchor: hollow square. */
 .anchor {
-  fill: #fff;
-  stroke: #1e7be0;
+  fill: var(--editor-color-artboard);
+  stroke: var(--editor-color-guide);
   stroke-width: 1px;
 }
 
 /* Selected anchor: filled square. */
 .anchorSelected {
-  fill: #1e7be0;
-  stroke: #1e7be0;
+  fill: var(--editor-color-guide);
+  stroke: var(--editor-color-guide);
   stroke-width: 1px;
 }
 
 .handleLine {
-  stroke: #1e7be0;
+  stroke: var(--editor-color-guide);
   stroke-width: 1px;
 }
 
 .handleDot {
-  fill: #fff;
-  stroke: #1e7be0;
+  fill: var(--editor-color-artboard);
+  stroke: var(--editor-color-guide);
   stroke-width: 1px;
 }
 
 .segmentSelected {
   fill: none;
-  stroke: #1e7be0;
+  stroke: var(--editor-color-guide);
   stroke-width: 4px;
   stroke-linecap: round;
 }

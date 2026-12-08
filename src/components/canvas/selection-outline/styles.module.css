@@ -1,7 +1,7 @@
-/* Neutral mid-gray centerline, translucent so it reads on both the #111 stroke and the white artboard. */
+/* Neutral mid-gray centerline, translucent so it reads on both the artwork and the artboard. */
 .segmentOutline {
   fill: none;
-  stroke: #808080;
+  stroke: var(--editor-color-selection-centerline);
   stroke-opacity: 0.6;
   stroke-width: 1px;
 }

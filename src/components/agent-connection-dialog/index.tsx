@@ -38,6 +38,7 @@ export default function AgentConnectionDialog() {
       <dialog
         ref={dialog}
         className={s.dialog}
+        data-mode="overlay"
         aria-labelledby="agent-dialog-title"
         onKeyDown={(event) => event.stopPropagation()}
         onClose={() => {
@@ -74,7 +75,7 @@ export default function AgentConnectionDialog() {
           </button>
         )}
         {(message || state.status === 'error') && (
-          <p role="alert" className={s.error}>
+          <p role="alert" data-mode="alert" className={s.error}>
             {message || (state.status === 'error' && state.error.message)}
           </p>
         )}

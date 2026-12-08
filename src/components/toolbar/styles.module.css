@@ -4,8 +4,8 @@
   justify-content: space-between;
   gap: 0.5rem;
   padding: 0.375rem 0.5rem;
-  border-bottom: 1px solid var(--color-border-subtle);
-  background: var(--color-background-secondary);
+  border-bottom: 1px solid var(--ui-color-border-subtle);
+  background: var(--ui-color-background);
   font-size: 0.875rem;
 }
 
@@ -26,17 +26,26 @@
 
 .action {
   background: none;
+  color: inherit;
   border: none;
   padding: 0.25rem 0;
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 500;
   text-align: left;
+
+  &:disabled {
+    color: var(--ui-color-foreground-tertiary);
+  }
+}
+
+.error {
+  color: var(--ui-color-foreground-accent);
 }
 
 .hr {
   border: none;
-  border-block-start: 1px solid var(--color-border-subtle);
+  border-block-start: 1px solid var(--ui-color-border-subtle);
   margin-block: 0.25rem;
 }
 
@@ -60,11 +69,16 @@
   font: inherit;
   width: 4.5rem;
   padding: 0.15rem 0.3rem;
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--ui-color-border);
   border-radius: 4px;
-  background: var(--color-background-primary);
+  background: color-mix(in srgb, var(--ui-color-foreground-primary) 3%, transparent);
   color: inherit;
   font-variant-numeric: tabular-nums;
+
+  &:focus {
+    outline: none;
+    border-color: var(--ui-color-border-strong);
+  }
 }
 
 /* POPOVER ———————————————————————————— */
@@ -76,14 +90,16 @@
   block-size: 2rem;
   inline-size: 2rem;
   background: none;
+  color: inherit;
   border: none;
 }
 
 .popover {
   min-inline-size: 15rem;
   padding: 0.5rem;
-  background: var(--color-background-primary);
-  border: 1px solid var(--color-border-subtle);
+  background: var(--ui-color-background);
+  color: var(--ui-color-foreground-primary);
+  border: 1px solid var(--ui-color-border);
   border-radius: 0.1875rem;
   font-size: 0.8125rem;
 }

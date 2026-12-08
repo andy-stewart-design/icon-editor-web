@@ -58,7 +58,7 @@ export default function Select<Value extends string | number>({
       </div>
       <BaseSelect.Portal>
         <BaseSelect.Positioner data-editor-portal>
-          <BaseSelect.Popup className={s.popover}>
+          <BaseSelect.Popup className={s.popover} data-mode="overlay">
             <BaseSelect.List>
               {props.items.map((item) => (
                 <BaseSelect.Item key={item.value} value={item.value} className={s.option}>
