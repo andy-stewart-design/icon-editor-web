@@ -16,6 +16,7 @@ export default function AgentConnectionDialog() {
   const status = statusText[state.status]
   const connecting = state.status === 'connecting'
   const connected = state.status === 'connected'
+  const dotMode = connected ? 'success' : state.status === 'error' ? 'alert' : undefined
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -37,8 +38,11 @@ export default function AgentConnectionDialog() {
         className={s.trigger}
         onClick={() => dialog.current?.showModal()}
         data-mode="surface"
+        aria-label={`Agent: ${status}`}
+        title={status}
       >
-        Agent <span>· {status}</span>
+        <span className={s.statusDot} data-mode={dotMode} aria-hidden="true" />
+        Agent
       </button>
       <dialog
         ref={dialog}

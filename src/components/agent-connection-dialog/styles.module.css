@@ -1,4 +1,7 @@
 .trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
   block-size: 2rem;
   background: var(--ui-color-background);
   padding: 0rem 0.75rem;
@@ -12,9 +15,17 @@
   &:hover {
     background: color-mix(in srgb, var(--ui-color-foreground-primary) 3%, transparent);
   }
+}
 
-  & span {
-    color: var(--ui-color-foreground-secondary);
+.statusDot {
+  flex: none;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: var(--ui-color-foreground-secondary);
+
+  &[data-mode] {
+    background: var(--ui-color-foreground-accent);
   }
 }
 
