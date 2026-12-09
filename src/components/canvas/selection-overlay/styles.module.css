@@ -9,17 +9,17 @@
 
 .bounds {
   fill: none;
-  stroke: var(--editor-color-guide);
+  stroke: var(--ui-color-foreground-accent);
   stroke-width: 1px;
 }
 
 .handle {
   fill: var(--editor-color-artboard);
-  stroke: var(--editor-color-guide);
+  stroke: var(--ui-color-foreground-accent);
   stroke-width: 1px;
 }
 
 .stem {
-  stroke: var(--editor-color-guide);
+  stroke: var(--ui-color-foreground-accent);
   stroke-width: 1px;
 }

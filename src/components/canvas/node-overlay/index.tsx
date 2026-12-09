@@ -19,7 +19,7 @@ export default function NodeOverlay() {
   if (!active || prims.length === 0) return null
 
   return (
-    <svg className={s.layer} aria-hidden="true">
+    <svg className={s.layer} data-mode="information" aria-hidden="true">
       {prims.map((p, i) => {
         if (p.kind === 'segmentSelected') {
           const [a, b, c, d] = [p.from, p.c1, p.c2, p.to].map((pt) => docToScreen(vp, pt))

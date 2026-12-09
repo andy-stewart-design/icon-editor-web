@@ -16,7 +16,7 @@
   }
 
   &[data-artboard-state='selected'] {
-    stroke: var(--editor-color-guide);
+    stroke: var(--ui-color-foreground-accent);
   }
 }
 

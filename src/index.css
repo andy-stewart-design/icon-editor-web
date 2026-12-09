@@ -201,15 +201,9 @@
 /* Editor-only canvas and artwork colors. */
 :root {
   --editor-color-workspace: light-dark(#efefef, #1b1b1b);
-  /*--editor-color-workspace: var(--ui-color-background);*/
-
-  /* Artwork and pixel guides stay on a light surface, even in dark UI. */
   --editor-color-artboard: #fff;
-  --editor-color-artwork: #111;
+  --editor-color-artwork: #07090a;
   --editor-color-workspace-artwork: light-dark(var(--editor-color-artwork), #e0e4e8);
+  --editor-color-selection-centerline: rgb(255 255 255 / 0.6);
   --editor-color-pixel-grid: #d8d8d8;
-  --editor-color-guide: #1e7be0;
-  --editor-color-guide-fill: color-mix(in srgb, var(--editor-color-guide) 8%, transparent);
-  --editor-color-pen-endpoint: #087d62;
-  --editor-color-selection-centerline: #808080;
 }

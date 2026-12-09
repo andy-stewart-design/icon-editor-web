@@ -65,6 +65,7 @@ export default function GridLayer({
           <rect
             className={s.artboard}
             data-artboard-state={visualState}
+            data-mode={visualState === 'selected' ? 'information' : undefined}
             x={left}
             y={top}
             width={borderWidth}
@@ -79,7 +80,7 @@ export default function GridLayer({
         )}
       </svg>
       {!gridOnly && visualState === 'selected' && (
-        <svg className={`${s.layer} ${s.handles}`} aria-hidden="true">
+        <svg className={`${s.layer} ${s.handles}`} data-mode="information" aria-hidden="true">
           <SquareHandle
             x={left}
             y={top}

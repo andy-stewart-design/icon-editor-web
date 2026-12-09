@@ -138,7 +138,7 @@ export default function ArtboardLabels({
   return (
     <>
       {guides.length > 0 && (
-        <svg className={s.overlay} aria-hidden="true">
+        <svg className={s.overlay} data-mode="information" aria-hidden="true">
           {guides.map(({ axis, from, to }) => {
             const a = docToScreen(viewport, from)
             const b = docToScreen(viewport, to)

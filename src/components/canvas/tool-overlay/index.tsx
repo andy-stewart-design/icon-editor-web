@@ -76,7 +76,7 @@ export default function ToolOverlay({
   const far = docToScreen(vp, { x: doc.size, y: doc.size })
 
   return (
-    <svg className={s.layer} aria-hidden="true">
+    <svg className={s.layer} data-mode="information" aria-hidden="true">
       {primitives.some((p) => p.kind === 'draft') && (
         <LocalArtworkInk id={inkId} source={inkSource} screen={origin} zoom={vp.zoom} />
       )}
