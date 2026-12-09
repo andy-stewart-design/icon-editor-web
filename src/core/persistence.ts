@@ -7,10 +7,15 @@ export interface KeyValueStore {
   set(key: string, value: unknown): Promise<void>
 }
 
+export type DocumentRows = readonly (readonly [string, unknown])[]
+export type DocumentBatch = { writes: DocumentRows; deletes: readonly string[] }
+
 export interface DocumentStore extends KeyValueStore {
   // Apply all writes and deletions in a single transaction.
   batch(writes: readonly (readonly [string, unknown])[], deletes?: readonly string[]): Promise<void>
-  documentRows(): Promise<readonly (readonly [string, unknown])[]>
+  documentRows(): Promise<DocumentRows>
+  // Choose changes synchronously from the snapshot within the same read/write transaction.
+  updateDocumentRows(update: (rows: DocumentRows) => DocumentBatch): Promise<void>
 }
 
 function decodeRow(key: string, raw: unknown) {
@@ -18,27 +23,40 @@ function decodeRow(key: string, raw: unknown) {
   return parsed.kind === 'ok' && docKey(parsed.doc.id) === key ? parsed.doc : null
 }
 
-export async function listDocuments(kv: Pick<DocumentStore, 'documentRows'>) {
-  const rows = await kv.documentRows()
+// Metadata lives alongside the document in the same row and is ignored by the document parser.
+export const artworkRow = (doc: IconDoc) => ({ ...doc, savedEditAt: Date.now() })
+
+export async function validDocumentRows(kv: Pick<DocumentStore, 'documentRows'>) {
+  return decodeDocumentRows(await kv.documentRows())
+}
+
+export function decodeDocumentRows(rows: DocumentRows) {
   return rows.flatMap(([key, raw]) => {
     const doc = key.startsWith('doc:') ? decodeRow(key, raw) : null
     if (!doc) return []
-    // An open single-node subpath only moves the pen; it draws nothing.
-    const firstArtwork = doc.boards.find((board) =>
-      board.shapes.some((shape) =>
-        shape.subpaths.some(
-          ({ nodes, closed }) => nodes.length > 1 || (closed && nodes.length > 0),
-        ),
-      ),
-    )
+    const time = (raw as { savedEditAt?: unknown }).savedEditAt
     return [
-      {
-        id: doc.id,
-        boards: doc.boards.map((board) => board.name),
-        previewSvg: firstArtwork ? serializeSvg(boardContent(firstArtwork)) : null,
-      },
+      { doc, savedEditAt: typeof time === 'number' && Number.isFinite(time) ? time : -Infinity },
     ]
   })
+}
+
+export function describeDocument(doc: IconDoc) {
+  // An open single-node subpath only moves the pen; it draws nothing.
+  const firstArtwork = doc.boards.find((board) =>
+    board.shapes.some((shape) =>
+      shape.subpaths.some(({ nodes, closed }) => nodes.length > 1 || (closed && nodes.length > 0)),
+    ),
+  )
+  return {
+    id: doc.id,
+    boards: doc.boards.map((board) => board.name),
+    previewSvg: firstArtwork ? serializeSvg(boardContent(firstArtwork)) : null,
+  }
+}
+
+export async function listDocuments(kv: Pick<DocumentStore, 'documentRows'>) {
+  return (await validDocumentRows(kv)).map(({ doc }) => describeDocument(doc))
 }
 
 export async function readDocument(kv: KeyValueStore, id: string) {
@@ -106,6 +124,8 @@ export type AutosaveOptions = {
 export type Autosave = {
   request: (doc: IconDoc) => void
   flush: () => Promise<boolean>
+  markSaved: () => void
+  discardPending: () => Promise<boolean>
   dispose: () => void
 }
 
@@ -161,6 +181,17 @@ export function createAutosave({
       cancelTimer?.()
       cancelTimer = null
       return enqueue()
+    },
+    // Called after draining the queue and committing a replacement outside autosave.
+    markSaved: () => {
+      chain = Promise.resolve(true)
+      setStatus('ok')
+    },
+    discardPending: () => {
+      cancelTimer?.()
+      cancelTimer = null
+      pending = null
+      return chain
     },
     dispose: () => {
       cancelTimer?.()

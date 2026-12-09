@@ -51,6 +51,17 @@
   color: var(--ui-color-foreground-accent);
 }
 
+.sectionHeading {
+  margin-block-end: 0.5rem;
+  color: var(--ui-color-foreground-secondary);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.drawer > section + .otherSection {
+  margin-block-start: 1.5rem;
+}
+
 .list {
   list-style: none;
   padding: 0;
@@ -61,6 +72,12 @@
   padding-block: 0;
   border-block-end: 1px solid var(--ui-color-border-subtle);
   overflow-wrap: anywhere;
+}
+
+.openRow {
+  border: 1px solid var(--ui-color-border-subtle);
+  border-radius: 6px;
+  padding-inline: 0.75rem;
 }
 
 .thumbnail {
@@ -83,9 +100,8 @@
   font: inherit;
   font-size: 1.125rem;
   font-weight: 500;
+}
 
-  span {
-    font-size: 0.875rem;
-    color: var(--ui-color-foreground-secondary);
-  }
+.delete {
+  margin-inline-start: auto;
 }

@@ -17,22 +17,38 @@ function Shortcuts() {
 }
 
 export default function App({ takeLaunchLink }: { takeLaunchLink: () => string | undefined }) {
+  const loader = loadSession
   const [agent, setAgent] = useState<ReturnType<typeof startAgentConnection> | null>(null)
-  const [session, setSession] = useState<Session | null>(null)
+  const [loaded, setLoaded] = useState<{ loader: typeof loader; session: Session } | null>(null)
+  const session = loaded?.loader === loader ? loaded.session : null
   const shellRef = useRef<HTMLElement>(null)
-  const booting = useRef<Promise<Session> | null>(null)
+  const booting = useRef<
+    { loader: typeof loader; promise: Promise<Session> } | Promise<Session> | null
+  >(null)
 
   useEffect(() => {
-    // StrictMode runs effects twice; the ref keeps a single load in flight. `live` guards the state update.
-    booting.current ??= loadSession()
+    // Reuse the load across StrictMode, not across Fast Refresh changes to the session factory.
+    const previous = booting.current
+    const boot =
+      previous && 'loader' in previous && previous.loader === loader
+        ? previous
+        : {
+            loader,
+            promise: previous
+              ? ('promise' in previous ? previous.promise : previous)
+                  .then((old) => old.flush())
+                  .then(loader)
+              : loader(),
+          }
+    booting.current = boot
     let live = true
-    void booting.current.then((next) => {
-      if (live) setSession(next)
+    void boot.promise.then((next) => {
+      if (live) setLoaded({ loader, session: next })
     })
     return () => {
       live = false
     }
-  }, [])
+  }, [loader])
 
   useEffect(() => {
     if (!session) return

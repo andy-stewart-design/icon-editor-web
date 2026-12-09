@@ -1,0 +1,32 @@
+.confirmation {
+  inline-size: min(24rem, calc(100% - 2rem));
+  padding: 1rem;
+  border: 1px solid var(--ui-color-border-subtle);
+  background: var(--ui-color-background);
+  color: var(--ui-color-foreground-primary);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+
+  &::backdrop {
+    background: rgb(0 0 0 / 35%);
+  }
+
+  & > * + * {
+    margin-block-start: 0.75rem;
+  }
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.heading {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.error {
+  color: var(--ui-color-foreground-accent);
+}
