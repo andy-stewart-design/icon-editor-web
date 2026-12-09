@@ -138,7 +138,7 @@ export default function ArtboardLabels({
   return (
     <>
       {guides.length > 0 && (
-        <svg className={s.overlay} aria-hidden="true">
+        <svg className={s.overlay} data-mode="information" aria-hidden="true">
           {guides.map(({ axis, from, to }) => {
             const a = docToScreen(viewport, from)
             const b = docToScreen(viewport, to)
@@ -164,6 +164,7 @@ export default function ArtboardLabels({
             className={s.boardLabel}
             data-artboard-label=""
             data-artboard-state={boardStates.get(board.id)}
+            data-mode={boardStates.get(board.id) === 'selected' ? 'information' : undefined}
             aria-pressed={boardStates.get(board.id) === 'selected'}
             style={
               {

@@ -1,6 +1,6 @@
 .section {
   padding: 0.75rem;
-  border-bottom: 1px solid var(--color-border-subtle);
+  border-bottom: 1px solid var(--ui-color-border-subtle);
 }
 
 .heading {

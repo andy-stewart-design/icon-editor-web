@@ -1,8 +1,9 @@
 .confirmation {
   inline-size: min(24rem, calc(100% - 2rem));
   padding: 1rem;
-  border: 1px solid var(--color-border-subtle);
-  background: var(--color-background-secondary);
+  border: 1px solid var(--ui-color-border-subtle);
+  background: var(--ui-color-background);
+  color: var(--ui-color-foreground-primary);
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 
@@ -24,4 +25,8 @@
 .heading {
   font-size: 0.875rem;
   font-weight: 500;
+}
+
+.error {
+  color: var(--ui-color-foreground-accent);
 }

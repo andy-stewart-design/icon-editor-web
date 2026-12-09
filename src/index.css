@@ -15,14 +15,27 @@
 }
 
 :where(html) {
-  background: white;
-  color: black;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: var(--ui-color-background);
+  color: var(--ui-color-foreground-primary);
+  &::selection {
+    background: var(--ui-color-background-inverted);
+    color: var(--ui-color-background);
+  }
 
-  /*@media (prefers-color-scheme: dark) {
-        background: black;
-        color: white;
-    }*/
+  :where(dialog):where(:focus, :focus-visible) {
+    outline: none;
+  }
+
+  :where(a, button):where(:focus) {
+    outline: none;
+  }
+
+  :where(a, button):where(:focus-visible) {
+    outline: 1.5px solid var(--ui-color-foreground-primary);
+    outline-offset: 2px;
+  }
+
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   /* 3. Enable keyword animations */
   @media (prefers-reduced-motion: no-preference) {
@@ -70,47 +83,133 @@
   isolation: isolate;
 }
 
-/* TOKENS */
+/*
+ * PRIMITIVE MODE TOKENS
+ * Modes map whichever palette they inherit onto the public semantic tokens.
+ * A theme element without an explicit scope acts as a primary surface.
+ */
+:root {
+  --ui-color-surface-background: light-dark(#ffffff, #1b1b1b);
+  --ui-color-surface-background-inverted: light-dark(#1b1b1b, #ececea);
+  --ui-color-surface-background-accent: light-dark(#1b1b1b, #ececea);
+  --ui-color-surface-on-background-accent: light-dark(#ececea, #07090a);
+  --ui-color-surface-on-background-inverted: light-dark(#ececea, #07090a);
+  --ui-color-surface-foreground-primary: light-dark(#1b1b1b, #ededed);
+  --ui-color-surface-foreground-secondary: light-dark(#666, #8b8b8b);
+  --ui-color-surface-foreground-tertiary: light-dark(#999, #666);
+  --ui-color-surface-foreground-accent: light-dark(#1b1b1b, #ededed);
+  --ui-color-surface-border-subtle: color-mix(
+    in srgb,
+    var(--ui-color-surface-foreground-primary) 12.5%,
+    transparent
+  );
+  --ui-color-surface-border: color-mix(
+    in srgb,
+    var(--ui-color-surface-foreground-primary) 35%,
+    transparent
+  );
+  --ui-color-surface-border-strong: var(--ui-color-surface-foreground-primary);
+  --ui-color-surface-border-accent: var(--ui-color-surface-foreground-primary);
 
-:where(html) {
-  --theme-default-background-primary: #ffffff;
-  --theme-default-background-secondary: #fafafa;
-  --theme-default-background-tertiary: #efefef;
-  --theme-default-background-inverse-primary: var(--theme-default-foreground-primary);
-  --theme-default-foreground-primary: #000000;
-  --theme-default-foreground-secondary: #999999;
-  --theme-default-foreground-inverse-primary: var(--theme-default-background-primary);
-  --theme-default-border-subtle: #d4d4d4;
-  --theme-default-border-strong: var(--theme-default-foreground-primary);
+  --ui-color-elevation-background: light-dark(#f7f7f7, #202020);
+
+  --ui-color-overlay-background: light-dark(#ffffff, #2b2b2b);
+
+  --ui-color-inset-background: light-dark(#eeeeee, #1b1b1b);
+
+  --ui-color-information-foreground-accent: light-dark(#2559df, #62a6f8);
+
+  --ui-color-success-foreground-accent: light-dark(#419240, #5bc860);
+
+  --ui-color-alert-background: light-dark(#fcecea, #170a08);
+  --ui-color-alert-foreground-primary: light-dark(#170a08, #fbeaed);
+  --ui-color-alert-foreground-secondary: light-dark(#5a4e4c, #b4a8a8);
+  --ui-color-alert-border: light-dark(#f5c4c2, #6a2b25);
+  --ui-color-alert-foreground-accent: light-dark(#cf3334, #ec6364);
 }
 
-/*@media (prefers-color-scheme: dark) {
-  :where(html) {
-    --theme-default-background-primary: #000;
-    --theme-default-background-secondary: #0f0f0f;
-    --theme-default-background-tertiary: #1a1a1a;
-    --theme-default-background-inverse-primary: var(--theme-default-foreground-primary);
-    --theme-default-foreground-primary: #ffffff;
-    --theme-default-foreground-primary: #cccccc;
-    --theme-default-foreground-inverse-primary: var(--theme-default-background-primary);
-    --theme-default-border-subtle: #333333;
-    --theme-default-border-strong: var(--theme-default-foreground-primary);
+/*
+ * COLOR SCHEME MAPPING
+ * Schemes determine which value light-dark() selects. Without an explicit
+ * scheme, the root follows the user's system preference.
+ */
+
+:where(html) {
+  --__active-color-scheme: light;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  html {
+    --__active-color-scheme: dark;
   }
-}*/
-
-:where(html) {
-  background: var(--color-background-primary);
-  color: var(--color-foreground-primary);
 }
 
-:where(html, [data-theme], [data-scope='default']) {
-  --color-background-primary: var(--theme-default-background-primary);
-  --color-background-secondary: var(--theme-default-background-secondary);
-  --color-background-tertiary: var(--theme-default-background-tertiary);
-  --color-background-inverse-primary: var(--theme-default-background-inverse-primary);
-  --color-foreground-primary: var(--theme-default-foreground-primary);
-  --color-foreground-secondary: var(--theme-default-foreground-secondary);
-  --color-foreground-inverse-primary: var(--theme-default-foreground-inverse-primary);
-  --color-border-subtle: var(--theme-default-border-subtle);
-  --color-border-strong: var(--theme-default-border-strong);
+[data-scheme] {
+  color-scheme: var(--__active-color-scheme);
+}
+
+[data-scheme='light'] {
+  --__active-color-scheme: light;
+}
+
+[data-scheme='dark'] {
+  --__active-color-scheme: dark;
+}
+
+/*
+ * SEMANTIC TOKEN MAPPING
+ */
+:where(html, [data-mode='surface']) {
+  --ui-color-background: var(--ui-color-surface-background);
+  --ui-color-background-accent: var(--ui-color-surface-background-accent);
+  --ui-color-background-inverted: var(--ui-color-surface-background-inverted);
+  --ui-color-on-background-accent: var(--ui-color-surface-on-background-accent);
+  --ui-color-on-background-inverted: var(--ui-color-surface-on-background-inverted);
+  --ui-color-foreground-primary: var(--ui-color-surface-foreground-primary);
+  --ui-color-foreground-secondary: var(--ui-color-surface-foreground-secondary);
+  --ui-color-foreground-tertiary: var(--ui-color-surface-foreground-tertiary);
+  --ui-color-foreground-accent: var(--ui-color-surface-foreground-accent);
+  --ui-color-border: var(--ui-color-surface-border);
+  --ui-color-border-subtle: var(--ui-color-surface-border-subtle);
+  --ui-color-border-strong: var(--ui-color-surface-border-strong);
+  --ui-color-border-accent: var(--ui-color-surface-border-accent);
+}
+
+:where([data-mode='inset']) {
+  --ui-color-background: var(--ui-color-inset-background);
+}
+
+:where([data-mode='elevation']) {
+  --ui-color-background: var(--ui-color-elevation-background);
+}
+
+:where([data-mode='overlay']) {
+  --ui-color-background: var(--ui-color-overlay-background);
+}
+
+:where([data-mode='information']) {
+  --ui-color-foreground-accent: var(--ui-color-information-foreground-accent);
+}
+
+:where([data-mode='success']) {
+  --ui-color-foreground-accent: var(--ui-color-success-foreground-accent);
+}
+
+:where([data-mode='alert']) {
+  --ui-color-background: var(--ui-color-alert-background);
+  --ui-color-foreground-primary: var(--ui-color-alert-foreground-primary);
+  --ui-color-foreground-secondary: var(--ui-color-alert-foreground-secondary);
+  --ui-color-border: var(--ui-color-alert-border);
+  --ui-color-foreground-accent: var(--ui-color-alert-foreground-accent);
+}
+
+/* Editor-only canvas and artwork colors. */
+:root {
+  --editor-color-workspace: light-dark(#efefef, #1b1b1b);
+  --editor-color-artboard: #fff;
+  --editor-color-artwork: #07090a;
+  --editor-color-workspace-artwork: light-dark(var(--editor-color-artwork), #e0e4e8);
+  --editor-color-selection-centerline: rgb(255 255 255 / 0.6);
+  --editor-color-pixel-grid: #d8d8d8;
 }

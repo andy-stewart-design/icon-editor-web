@@ -139,6 +139,7 @@ export default function DocumentLibraryDialog({
       <dialog
         ref={dialog}
         className={s.drawer}
+        data-mode="overlay"
         aria-labelledby="document-library-title"
         onKeyDown={(event) => {
           event.stopPropagation()
@@ -164,11 +165,17 @@ export default function DocumentLibraryDialog({
             <IconClose size={12} />
           </button>
         </header>
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <p role="alert" data-mode="alert" className={s.error}>
+            {error}
+          </p>
+        )}
         {listing.kind === 'loading' && <p role="status">Loading saved documents…</p>}
         {listing.kind === 'error' && (
           <>
-            <p role="alert">Could not load saved documents.</p>
+            <p role="alert" data-mode="alert" className={s.error}>
+              Could not load saved documents.
+            </p>
             <button type="button" onClick={() => void loadList()}>
               Retry
             </button>

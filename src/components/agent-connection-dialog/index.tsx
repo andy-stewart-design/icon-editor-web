@@ -16,6 +16,7 @@ export default function AgentConnectionDialog() {
   const status = statusText[state.status]
   const connecting = state.status === 'connecting'
   const connected = state.status === 'connected'
+  const dotMode = connected ? 'success' : state.status === 'error' ? 'alert' : undefined
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -32,12 +33,21 @@ export default function AgentConnectionDialog() {
 
   return (
     <>
-      <button type="button" className={s.trigger} onClick={() => dialog.current?.showModal()}>
-        Agent <span>· {status}</span>
+      <button
+        type="button"
+        className={s.trigger}
+        onClick={() => dialog.current?.showModal()}
+        data-mode="surface"
+        aria-label={`Agent: ${status}`}
+        title={status}
+      >
+        <span className={s.statusDot} data-mode={dotMode} aria-hidden="true" />
+        Agent
       </button>
       <dialog
         ref={dialog}
         className={s.dialog}
+        data-mode="overlay"
         aria-labelledby="agent-dialog-title"
         onKeyDown={(event) => event.stopPropagation()}
         onClose={() => {
@@ -74,7 +84,7 @@ export default function AgentConnectionDialog() {
           </button>
         )}
         {(message || state.status === 'error') && (
-          <p role="alert" className={s.error}>
+          <p role="alert" data-mode="alert" className={s.error}>
             {message || (state.status === 'error' && state.error.message)}
           </p>
         )}

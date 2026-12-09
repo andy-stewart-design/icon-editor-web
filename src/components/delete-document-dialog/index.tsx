@@ -81,6 +81,7 @@ export default function DeleteDocumentDialog({
     <dialog
       ref={dialog}
       className={s.confirmation}
+      data-mode="overlay"
       aria-labelledby="delete-document-title"
       aria-describedby="delete-document-description"
       aria-busy={deleting}
@@ -112,7 +113,11 @@ export default function DeleteDocumentDialog({
             : 'You’ll start with a new blank document.'}
         </p>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" data-mode="alert" className={s.error}>
+          {error}
+        </p>
+      )}
       <footer className={s.actions}>
         <button ref={cancel} type="button" aria-disabled={deleting} onClick={dismiss}>
           Cancel

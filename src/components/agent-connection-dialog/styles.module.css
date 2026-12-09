@@ -1,26 +1,45 @@
 .trigger {
-  padding: 0.25rem 0.5rem;
-  border: 1px solid var(--color-border-subtle);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  block-size: 2rem;
+  background: var(--ui-color-background);
+  padding: 0rem 0.75rem;
+  border: 1px solid var(--ui-color-border-subtle);
   border-radius: 4px;
-  background: var(--color-background-primary);
   font: inherit;
   font-size: 0.8125rem;
+  font-weight: 500;
   white-space: nowrap;
 
-  & span {
-    color: #525252;
+  &:hover {
+    background: color-mix(in srgb, var(--ui-color-foreground-primary) 3%, transparent);
+  }
+}
+
+.statusDot {
+  flex: none;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: var(--ui-color-foreground-secondary);
+
+  &[data-mode] {
+    background: var(--ui-color-foreground-accent);
   }
 }
 
 .dialog {
   inline-size: min(24rem, calc(100% - 2rem));
   padding: 1rem;
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--ui-color-border);
   border-radius: 4px;
+  background: var(--ui-color-background);
+  color: var(--ui-color-foreground-primary);
   font-size: 0.875rem;
 
   &::backdrop {
-    background: #0004;
+    background: rgb(0 0 0 / 30%);
   }
 
   & > * + * {
@@ -48,8 +67,17 @@
   flex: 1;
   min-inline-size: 0;
   font: inherit;
+  border: 1px solid var(--ui-color-border-subtle);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ui-color-foreground-primary) 3%, transparent);
+  color: inherit;
+
+  &:focus {
+    outline: none;
+    border-color: var(--ui-color-border-strong);
+  }
 }
 
 .error {
-  color: #9e2525;
+  color: var(--ui-color-foreground-accent);
 }

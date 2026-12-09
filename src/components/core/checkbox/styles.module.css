@@ -15,20 +15,26 @@
     /* Set dimensions and custom border */
     block-size: 1rem;
     inline-size: 1rem;
-    border: 1px solid var(--color-border-subtle);
+    border: 1px solid var(--ui-color-border);
     border-radius: 3px;
-    background-color: var(--color-background-primary);
+    background-color: transparent;
+    background-color: color-mix(in srgb, var(--ui-color-foreground-primary) 3%, transparent);
 
     /* Center the checkmark */
     display: inline-grid;
     place-content: center;
     cursor: pointer;
+
+    &:focus-visible {
+      outline: 1.5px solid var(--ui-color-border-strong);
+      outline-offset: 1.5px;
+    }
   }
 
   /* Change border and fill when checked */
   input[type='checkbox']:checked {
-    background-color: var(--color-background-inverse-primary);
-    border-color: var(--color-border-strong);
+    background-color: var(--ui-color-background-accent);
+    border-color: var(--ui-color-border-strong);
   }
 
   /* Create the checkmark using ::before */
@@ -38,7 +44,7 @@
     height: 0.625rem;
     transform: scale(0);
     transition: 200ms transform ease-out;
-    box-shadow: inset 1em 1em var(--color-foreground-inverse-primary); /* Checkmark color */
+    box-shadow: inset 1em 1em var(--ui-color-on-background-accent); /* Checkmark color */
     clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
   }
 

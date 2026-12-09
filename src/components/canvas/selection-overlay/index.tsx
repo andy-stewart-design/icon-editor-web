@@ -31,7 +31,7 @@ export default function SelectionOverlay() {
   const rot = docToScreen(vp, rotateHandlePoint(bounds, vp.zoom))
   const half = HANDLE_SIZE_PX / 2
   return (
-    <svg className={s.layer} aria-hidden="true">
+    <svg className={s.layer} data-mode="information" aria-hidden="true">
       <rect className={s.bounds} x={a.x} y={a.y} width={b.x - a.x} height={b.y - a.y} />
       {showHandles && (
         <>
