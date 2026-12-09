@@ -1,12 +1,17 @@
 .trigger {
-  padding: 0.25rem 0.5rem;
-  border: 1px solid var(--ui-color-border);
+  block-size: 2rem;
+  background: var(--ui-color-background);
+  padding: 0rem 0.75rem;
+  border: 1px solid var(--ui-color-border-subtle);
   border-radius: 4px;
-  background: transparent;
-  color: var(--ui-color-foreground-primary);
   font: inherit;
   font-size: 0.8125rem;
+  font-weight: 500;
   white-space: nowrap;
+
+  &:hover {
+    background: color-mix(in srgb, var(--ui-color-foreground-primary) 3%, transparent);
+  }
 
   & span {
     color: var(--ui-color-foreground-secondary);

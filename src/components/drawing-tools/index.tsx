@@ -39,6 +39,7 @@ export default function DrawingTools() {
       onValueChange={([v]) => {
         if (v) store.setUi({ activeTool: v })
       }}
+      data-mode="surface"
     >
       {DRAW_TOOLS.map(({ tool, label, key, icon: Icon }) => (
         <Toggle key={tool} aria-label={`${label} (${key})`} value={tool} className={s.toggle}>

@@ -84,6 +84,7 @@ export default function Canvas({ shellRef }: { shellRef: RefObject<HTMLElement |
       ref={ref}
       className={s.canvas}
       style={{ '--tool-cursor': tools.cursor } as CSSProperties}
+      data-mode="inset"
       {...tools.handlers}
     >
       {ready && (

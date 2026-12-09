@@ -73,7 +73,7 @@ export default function DocumentLibraryDialog({
     <dialog
       ref={dialog}
       className={s.drawer}
-      data-mode="elevation"
+      data-mode="overlay"
       aria-labelledby="document-library-title"
       onKeyDown={(event) => event.stopPropagation()}
       onCancel={(event) => {

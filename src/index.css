@@ -90,14 +90,14 @@
  */
 :root {
   --ui-color-surface-background: light-dark(#ffffff, #1b1b1b);
-  --ui-color-surface-background-inverted: light-dark(#07090a, #ececea);
-  --ui-color-surface-background-accent: light-dark(#07090a, #ececea);
+  --ui-color-surface-background-inverted: light-dark(#1b1b1b, #ececea);
+  --ui-color-surface-background-accent: light-dark(#1b1b1b, #ececea);
   --ui-color-surface-on-background-accent: light-dark(#ececea, #07090a);
   --ui-color-surface-on-background-inverted: light-dark(#ececea, #07090a);
-  --ui-color-surface-foreground-primary: light-dark(#07090a, #ededed);
+  --ui-color-surface-foreground-primary: light-dark(#1b1b1b, #ededed);
   --ui-color-surface-foreground-secondary: light-dark(#666, #8b8b8b);
   --ui-color-surface-foreground-tertiary: light-dark(#999, #666);
-  --ui-color-surface-foreground-accent: light-dark(#07090a, #ededed);
+  --ui-color-surface-foreground-accent: light-dark(#1b1b1b, #ededed);
   --ui-color-surface-border-subtle: color-mix(
     in srgb,
     var(--ui-color-surface-foreground-primary) 12.5%,
@@ -114,6 +114,8 @@
   --ui-color-elevation-background: light-dark(#f7f7f7, #202020);
 
   --ui-color-overlay-background: light-dark(#ffffff, #282828);
+
+  --ui-color-inset-background: light-dark(#eeeeee, #1b1b1b);
 
   --ui-color-information-foreground-accent: light-dark(#2559df, #62a6f8);
 
@@ -172,6 +174,10 @@
   --ui-color-border-subtle: var(--ui-color-surface-border-subtle);
   --ui-color-border-strong: var(--ui-color-surface-border-strong);
   --ui-color-border-accent: var(--ui-color-surface-border-accent);
+}
+
+:where([data-mode='inset']) {
+  --ui-color-background: var(--ui-color-inset-background);
 }
 
 :where([data-mode='elevation']) {

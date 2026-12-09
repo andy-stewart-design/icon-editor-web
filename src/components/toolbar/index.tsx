@@ -20,32 +20,6 @@ const SNAP_INCS = [
   { value: 0.25, label: 0.25 },
 ] as const
 
-// The text is kept as typed, so a half-entered value such as "" or "1." is not overwritten. Each valid
-// number goes to the store, clamped to 0 or more. Blur shows the stored value again.
-// function RadiusInput({ store }: { store: EditorStore }) {
-//   const [text, setText] = useState(() =>
-//     String(store.getState().ui.rectRadius),
-//   );
-//   return (
-//     <label className={s.field}>
-//       Corner radius
-//       <input
-//         type="number"
-//         className={s.input}
-//         min={0}
-//         step={0.5}
-//         value={text}
-//         onChange={(e) => {
-//           setText(e.target.value);
-//           const n = Number.parseFloat(e.target.value);
-//           if (Number.isFinite(n)) store.setUi({ rectRadius: Math.max(0, n) });
-//         }}
-//         onBlur={() => setText(String(store.getState().ui.rectRadius))}
-//       />
-//     </label>
-//   );
-// }
-
 export default function Toolbar({ session }: { session: Session }) {
   const store = useEditorStore()
   const showGrid = useEditor((e) => e.ui.showGrid)
@@ -170,8 +144,8 @@ export default function Toolbar({ session }: { session: Session }) {
 
       <div className={s.column}>
         <span className={s.zoom}>{`${Math.round(zoom * 100)}%`}</span>
-        <CopySvgButton />
         <AgentConnectionDialog />
+        <CopySvgButton />
       </div>
     </div>
   )

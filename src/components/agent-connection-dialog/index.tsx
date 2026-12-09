@@ -32,7 +32,12 @@ export default function AgentConnectionDialog() {
 
   return (
     <>
-      <button type="button" className={s.trigger} onClick={() => dialog.current?.showModal()}>
+      <button
+        type="button"
+        className={s.trigger}
+        onClick={() => dialog.current?.showModal()}
+        data-mode="surface"
+      >
         Agent <span>· {status}</span>
       </button>
       <dialog
