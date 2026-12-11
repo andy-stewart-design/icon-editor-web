@@ -109,7 +109,7 @@ export default function Canvas({ shellRef }: { shellRef: RefObject<HTMLElement |
           <ArtboardLabels canvasRef={ref} boardStates={boardStates} />
           {zoomRegion && (
             <svg className={`${s.overlay} ${s.regionZoomOverlay}`} aria-hidden="true">
-              <rect {...zoomRegion} />
+              <rect {...zoomRegion} data-mode="information" />
             </svg>
           )}
         </>

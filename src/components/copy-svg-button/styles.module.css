@@ -1,17 +1,17 @@
 .button {
   display: inline-grid;
   block-size: 2rem;
-  background: var(--ui-color-background-inverted);
+  background: var(--ui-color-background-accent);
   padding: 0rem 0.75rem;
   border: 1px solid transparent;
   border-radius: 4px;
-  color: var(--ui-color-on-background-inverted);
+  color: var(--ui-color-on-background-accent);
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 500;
 
   &:hover {
-    background: color-mix(in srgb, var(--ui-color-background-inverted) 85%, transparent);
+    background: color-mix(in srgb, var(--ui-color-background-accent) 85%, transparent);
   }
 
   & > span {

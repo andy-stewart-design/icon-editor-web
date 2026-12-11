@@ -25,7 +25,7 @@
 
   &[data-pressed] {
     background: var(--ui-color-background-accent);
-    border-color: var(--ui-color-border-strong);
+    border-color: var(--ui-color-border-accent);
     color: var(--ui-color-on-background-accent);
     pointer-events: none;
     touch-action: none;

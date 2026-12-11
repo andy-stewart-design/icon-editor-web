@@ -6,9 +6,9 @@
         "exec",
         "app-mcp",
         "--allowed-origin",
-        "http://127.0.0.1:4173",
+        "https://bezi-theta.vercel.app",
         "--site-url",
-        "http://127.0.0.1:4173/"
+        "https://bezi-theta.vercel.app/"
       ]
     }
   }
