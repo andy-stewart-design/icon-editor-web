@@ -23,6 +23,8 @@ const ev = (x: number, y: number, o: Partial<ToolEvent> = {}): ToolEvent => ({
   ...o,
 })
 
+const penSegment = (tool: Tool) => tool.overlay().find((p) => p.kind === 'segmentHover')
+
 function bind(store: ReturnType<typeof createEditorStore>, tool: Tool) {
   store.bindHistoryInput({
     before: (direction) => tool.beforeHistory?.(direction) ?? false,
@@ -58,6 +60,43 @@ describe('pen tool (AC18, AC19)', () => {
     expect(tool.hasActiveDrawing()).toBe(true)
     tool.keyDown('Enter')
     expect(tool.hasActiveDrawing()).toBe(false)
+  })
+
+  it('aims the accent segment and one circular anchor at the snapped next point', () => {
+    const { tool, store } = setup()
+    const from = { x: 4, y: 4 }
+    const to = { x: 12, y: 6 }
+    click(tool, from.x, from.y)
+    expect(penSegment(tool)).toBeUndefined()
+    expect(tool.overlay()).toEqual([{ kind: 'anchor', p: from }])
+
+    const aim = ev(11.8, 6.2, { snap: () => noSnap(to) })
+    tool.hover(aim)
+    expect(penSegment(tool)).toEqual({ kind: 'segmentHover', from, c1: from, c2: to, to })
+    expect(tool.overlay().filter((p) => p.kind === 'anchor')).toEqual([
+      { kind: 'anchor', p: from },
+      { kind: 'anchor', p: to },
+    ])
+    expect(tool.overlay().some((p) => p.kind === 'draft')).toBe(false)
+
+    tool.hover(
+      ev(11.8, 6.2, {
+        snap: () => ({ point: to, targets: { x: { kind: 'anchor', p: to }, y: null } }),
+      }),
+    )
+    expect(tool.overlay()).toContainEqual({ kind: 'snapPoint', p: to })
+    expect(tool.overlay()).not.toContainEqual({ kind: 'anchor', p: to })
+
+    tool.pointerDown(aim)
+    tool.pointerMove(ev(15, 8))
+    expect(penSegment(tool)).toMatchObject({ to, c2: { x: 9, y: 4 } })
+    expect(tool.overlay().filter((p) => p.kind === 'anchor')).toEqual([
+      { kind: 'anchor', p: from },
+      { kind: 'anchor', p: to },
+    ])
+    expect(store.getState().history.past).toHaveLength(0)
+    tool.keyDown('Escape')
+    expect(tool.overlay()).toEqual([])
   })
 
   it('keeps artwork busy between presses without a transaction until finish or retirement', () => {
@@ -243,6 +282,17 @@ describe('Pen drawing contexts', () => {
     expect(serializeBody(contentOfFirstBoard(doc))).toContain('<path d="M2 2L5 9"/>')
   })
 
+  it('reuses an existing Node Pen marker at the end of the aiming segment', () => {
+    const { tool } = seeded()
+    click(tool, 12, 2)
+    const to = { x: 22, y: 8 }
+    tool.hover(ev(to.x, to.y))
+    expect(penSegment(tool)).toMatchObject({ from: { x: 12, y: 2 }, to })
+    expect(
+      tool.overlay().filter((p) => p.kind === 'anchor' && p.p.x === to.x && p.p.y === to.y),
+    ).toEqual([{ kind: 'anchor', p: to }])
+  })
+
   it.each(['head', 'tail'] as const)(
     'extends the curved %s and preserves the original segment',
     (end) => {
@@ -256,8 +306,7 @@ describe('Pen drawing contexts', () => {
       tool.pointerUp(start) // a plain resume click leaves geometry unchanged
       tool.pointerDown(ev(7, 8))
       tool.pointerMove(ev(8, 10))
-      const draft = tool.overlay().find((p) => p.kind === 'draft')
-      expect(draft?.shape.subpaths[0].nodes).toHaveLength(2)
+      expect(penSegment(tool)).toMatchObject({ from: { x, y: 2 }, to: { x: 7, y: 8 } })
       tool.pointerUp(ev(8, 10))
       tool.keyDown('Enter')
       const after = store.getState().doc
@@ -453,8 +502,7 @@ describe('Pen drawing contexts', () => {
       expect(store.getState().doc).toBe(doc)
       const end = { x, y: y + 4 }
       tool.hover?.(ev(end.x, end.y))
-      const draft = tool.overlay().find((p) => p.kind === 'draft')?.shape.subpaths[0]
-      expect(draft?.nodes.map((n) => n.p)).toEqual([junction.p, end])
+      expect(penSegment(tool)).toMatchObject({ from: junction.p, to: end })
       click(tool, end.x, end.y)
       tool.pointerDown(ev(20, 20))
       tool.keyDown('Escape')
@@ -514,8 +562,7 @@ describe('Pen drawing contexts', () => {
         tool.overlay().filter((p) => p.kind === 'anchor' && p.p.x === 7 && p.p.y === projectedY),
       ).toEqual([marker])
       expect(tool.hasActiveDrawing()).toBe(true)
-      const draft = tool.overlay().find((p) => p.kind === 'draft')?.shape.subpaths[0]
-      expect(draft?.nodes.map((n) => n.p)).toEqual([sp.nodes[1].p, { x: 18, y: 8 }])
+      expect(penSegment(tool)).toMatchObject({ from: sp.nodes[1].p, to: { x: 18, y: 8 } })
       if (index === 0) {
         const [source] = segmentsOf(doc.boards[0].shapes[0].subpaths[0])
         for (const [i, half] of segmentsOf(sp).entries()) {
@@ -936,12 +983,13 @@ describe('Pen drawing contexts', () => {
     const open = store.getState().doc
     tool.pointerDown(ev(4, 4))
     tool.pointerMove(ev(6, 5))
-    const draft = tool.overlay().find((p) => p.kind === 'draft')?.shape.subpaths[0]
-    expect(draft?.nodes.map((n) => n.p)).toEqual([
-      { x: 10, y: 9 },
-      { x: 4, y: 4 },
-    ])
-    expect(draft?.closed).toBe(false)
+    expect(penSegment(tool)).toMatchObject({
+      from: { x: 10, y: 9 },
+      to: { x: 4, y: 4 },
+      c2: { x: 2, y: 3 },
+    })
+    expect(tool.overlay()).toContainEqual({ kind: 'closeTarget', p: { x: 4, y: 4 } })
+    expect(tool.overlay()).not.toContainEqual({ kind: 'anchor', p: { x: 4, y: 4 } })
     tool.pointerUp(ev(6, 5))
     const contour = store.getState().doc.boards[0].shapes[0].subpaths[0]
     expect(contour.closed).toBe(true)
@@ -979,7 +1027,7 @@ describe('Pen drawing contexts', () => {
     store.redo()
     expect(contour().closed).toBe(true)
     expect(tool.overlay()).toContainEqual({ kind: 'anchor', p: { x: 7, y: 8 } })
-    expect(tool.overlay().some((p) => p.kind === 'draft' || p.kind === 'handle')).toBe(false)
+    expect(tool.overlay().some((p) => p.kind === 'segmentHover' || p.kind === 'handle')).toBe(false)
   })
 })
 
@@ -996,10 +1044,10 @@ describe('saved continuation handles', () => {
     const down = () => tool.pointerDown(ev(node.p.x, node.p.y))
     const contour = () => store.getState().doc.boards[0].shapes[0].subpaths[0]
     const history = () => store.getState().history.past.length
-    const preview = () => tool.overlay().find((p) => p.kind === 'draft')
+    const preview = () => penSegment(tool)
     const checkPreview = () => {
       tool.hover?.(ev(node.p.x, 11))
-      expect(preview()?.shape.subpaths[0].nodes[0].hOut).toEqual(snapped)
+      expect(preview()?.c1).toEqual(snapped)
     }
 
     down()
@@ -1032,7 +1080,7 @@ describe('saved continuation handles', () => {
     checkPreview()
     store.undo()
     tool.hover?.(ev(node.p.x, 11))
-    expect(preview()?.shape.subpaths[0].nodes[0].hOut).toBeUndefined()
+    expect(preview()?.c1).toEqual(node.p)
     store.redo()
     checkPreview()
     store.redo()
@@ -1084,9 +1132,7 @@ describe('saved continuation handles', () => {
     expect(store.getState().doc.boards[0].shapes[0].style).toBe(a.style)
     expect(store.getState().doc.boards[0].shapes[1]).toBe(b)
     expect(store.getState().history.past).toHaveLength(1)
-    expect(
-      tool.overlay().find((item) => item.kind === 'draft')?.shape.subpaths[0].nodes[0].hOut,
-    ).toEqual(release.pt)
+    expect(penSegment(tool)?.c1).toEqual(release.pt)
     click(tool, release.pt.x, release.pt.y)
     expect(contour().nodes).toHaveLength(3)
     store.undo()
@@ -1123,8 +1169,11 @@ describe('saved continuation handles', () => {
 })
 
 describe('new Pen point handle modes', () => {
-  const draftNode = (tool: Tool) =>
-    tool.overlay().find((p) => p.kind === 'draft')?.shape.subpaths[0].nodes[1]
+  const expectHandles = (tool: Tool, hIn: ToolEvent['pt'], hOut: ToolEvent['pt']) => {
+    const segment = penSegment(tool)
+    expect(segment?.c2).toEqual(hIn)
+    expect(tool.overlay()).toContainEqual({ kind: 'handle', from: segment?.to, to: hOut })
+  }
 
   it('cycles only above threshold, using snapped geometry without writing history until release', () => {
     const { tool, store } = setup()
@@ -1134,16 +1183,15 @@ describe('new Pen point handle modes', () => {
     tool.pointerUp(ev(4.1, 4))
     tool.pointerDown(ev(12, 4))
     tool.pointerMove(ev(16, 5, { snap: () => noSnap({ x: 16, y: 4 }) }))
-    expect(draftNode(tool)).toMatchObject({ hIn: { x: 8, y: 4 }, hOut: { x: 16, y: 4 } })
+    expectHandles(tool, { x: 8, y: 4 }, { x: 16, y: 4 })
     expect(tool.cycleHandleMode?.()).toBe(true)
     tool.pointerMove(ev(12, 12))
-    expect(draftNode(tool)).toMatchObject({ hIn: { x: 12, y: 0 }, hOut: { x: 12, y: 12 } })
+    expectHandles(tool, { x: 12, y: 0 }, { x: 12, y: 12 })
     tool.cycleHandleMode?.()
     tool.pointerMove(ev(14, 4))
-    expect(draftNode(tool)).toMatchObject({ hIn: { x: 12, y: 0 }, hOut: { x: 14, y: 4 } })
+    expectHandles(tool, { x: 12, y: 0 }, { x: 14, y: 4 })
     tool.cycleHandleMode?.()
-    const draft = draftNode(tool)
-    expect(draft).toMatchObject({ hIn: { x: 10, y: 4 }, hOut: { x: 14, y: 4 } })
+    expectHandles(tool, { x: 10, y: 4 }, { x: 14, y: 4 })
     expect(store.getState().history.past).toHaveLength(0)
     tool.pointerUp(ev(14, 4))
     const { doc, history } = store.getState()
@@ -1151,7 +1199,7 @@ describe('new Pen point handle modes', () => {
     const [first, second] = doc.boards[0].shapes[0].subpaths[0].nodes
     expect(first.mode).toBe('corner')
     expect(first.hOut).toBeUndefined()
-    expect(second).toEqual(draft)
+    expect(second).toMatchObject({ mode: 'symmetric', hIn: { x: 10, y: 4 }, hOut: { x: 14, y: 4 } })
     expect(tool.cycleHandleMode?.()).toBe(false)
   })
 
@@ -1164,14 +1212,13 @@ describe('new Pen point handle modes', () => {
     tool.cycleHandleMode?.()
     tool.cycleHandleMode?.()
     tool.pointerMove(ev(7, 12))
-    const draft = draftNode(tool)
-    expect(draft).toMatchObject({ mode: 'corner', hIn: { x: 5, y: 8 }, hOut: { x: 7, y: 12 } })
+    expectHandles(tool, { x: 5, y: 8 }, { x: 7, y: 12 })
     expect(store.getState().history.past).toHaveLength(0)
     tool.pointerUp(ev(7, 12))
-    expect(store.getState().doc.boards[0].shapes[0].subpaths[0].nodes[0]).toEqual({
-      ...draft,
-      hIn: draft?.hOut,
-      hOut: draft?.hIn,
+    expect(store.getState().doc.boards[0].shapes[0].subpaths[0].nodes[0]).toMatchObject({
+      mode: 'corner',
+      hIn: { x: 7, y: 12 },
+      hOut: { x: 5, y: 8 },
     })
     expect(store.getState().history.past).toHaveLength(1)
   })

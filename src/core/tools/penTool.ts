@@ -1,6 +1,7 @@
 import { activeContent } from '../store'
 import { drawContour, insertNode } from '../commands/nodes'
 import { moveHandle } from '../geometry/nodes'
+import { segmentBetween } from '../geometry/segments'
 import { newId } from '../ids'
 import type { PathNode, PathShape, Pt, Subpath } from '../model'
 import { toolContext, type EditorStore } from '../store'
@@ -57,11 +58,6 @@ function branchStart(p: Pt): PathNode {
 // Single-subpath path with an empty style, so it inherits the artboard defaults. Ids come from newId().
 function committedPath(nodes: PathNode[], closed: boolean): PathShape {
   return { id: newId(), type: 'path', style: {}, subpaths: [{ id: newId(), nodes, closed }] }
-}
-
-// Preview of the path in progress. Ids are placeholders: the preview is never stored.
-function previewPath(nodes: PathNode[]): PathShape {
-  return { id: 'draft', type: 'path', style: {}, subpaths: [{ id: 'draft', nodes, closed: false }] }
 }
 
 // Shape Pen creates; Node Pen appends or extends against a fixed destination. Both share the
@@ -508,8 +504,14 @@ export function createPenTool(
             : null
       const from = placed[0]
       const to = pending ?? trailing
-      if (from && to && Math.hypot(from.p.x - to.p.x, from.p.y - to.p.y) >= 1e-9)
-        out.push({ kind: 'draft', shape: previewPath([from, to]) })
+      const segment =
+        from && to && Math.hypot(from.p.x - to.p.x, from.p.y - to.p.y) >= 1e-9
+          ? segmentBetween(0, from, to)
+          : null
+      if (segment) {
+        const { c1, c2 } = segment
+        out.push({ kind: 'segmentHover', from: segment.from.p, c1, c2, to: segment.to.p })
+      }
 
       const showClose = close && (closing || (!press && hoverNearClose))
       // Follow the pinned drawing destination during a gesture; otherwise use the
@@ -539,8 +541,7 @@ export function createPenTool(
       if (projected) mark('nodeHover', projected)
       if (showClose && shape) mark('closeTarget', close.p)
       for (const n of [...placed, ...(pending ? [pending] : [])]) {
-        if (shape) mark('anchor', n.p)
-        else out.push({ kind: 'anchor', p: n.p })
+        mark('anchor', n.p)
       }
       if (idleShape) {
         for (const { closed, nodes } of idleShape.subpaths) {
@@ -583,8 +584,15 @@ export function createPenTool(
       }
 
       if (showClose && !shape) out.push({ kind: 'closeTarget', p: close.p })
-      if (targets && (!idleTarget || idleTarget.kind === 'empty'))
-        out.push(...snapIndicator(targets))
+      const snapMarks =
+        targets && (!idleTarget || idleTarget.kind === 'empty') ? snapIndicator(targets) : []
+      // Presses and close gestures already have their own markers; only add the aiming dot.
+      if (!press && !showClose && segment) {
+        const { p } = segment.to
+        if (!snapMarks.some((m) => m.kind === 'snapPoint' && m.p.x === p.x && m.p.y === p.y))
+          mark('anchor', p)
+      }
+      out.push(...snapMarks)
       return out
     },
   } satisfies Tool
