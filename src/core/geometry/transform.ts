@@ -6,7 +6,7 @@ export function mapPoints(shape: PathShape, f: (p: Pt) => Pt, radiusScale = 1): 
   // Keep requests finite even if multiplication overflows.
   const scaleRadius = (radius: number) => Math.min(radius * radiusScale, Number.MAX_VALUE)
   const mapNode = (n: PathNode): PathNode => {
-    const out: PathNode = { id: n.id, p: f(n.p), mode: n.mode }
+    const out: PathNode = { ...n, p: f(n.p) }
     if (n.hIn) out.hIn = f(n.hIn)
     if (n.hOut) out.hOut = f(n.hOut)
     if (n.cornerRadius !== undefined) out.cornerRadius = scaleRadius(n.cornerRadius)

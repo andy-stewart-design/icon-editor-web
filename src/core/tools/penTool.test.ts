@@ -1,10 +1,10 @@
 import { arcNearEdge, retainedPoint, roundedCornerShape } from '../test-fixtures/rounded-corner'
 import { contentOfFirstBoard, workspaceWithShapes } from '../test-fixtures/artboard-workspace'
 import { describe, expect, it } from 'vitest'
-import { translateNodes } from '../commands/nodes'
+import { cutSelectedSegment, setNodePosition, translateNodes } from '../commands/nodes'
 import { evalSegment, segmentsOf } from '../geometry/segments'
 import { serializeBody } from '../serialize'
-import { createDefaultDoc, type PathShape } from '../model'
+import { createDefaultDoc, parseIconDoc, type PathShape } from '../model'
 import { createEditorStore, toolContext } from '../store'
 import { createNodeTool, nodeOverlay } from './nodeTool'
 import { createPenTool } from './penTool'
@@ -420,7 +420,7 @@ describe('Pen drawing contexts', () => {
     expect(shape.subpaths[1]).toBe(original)
   })
 
-  it('starts branches at open interior and closed anchors without editing the source contour', () => {
+  it('links branches at open interior and closed anchors without changing the source geometry', () => {
     const { store, tool } = seeded()
     store.updateDoc('Seed interior', (d) => {
       d.shapes[0].subpaths[0].nodes.splice(1, 0, {
@@ -442,6 +442,7 @@ describe('Pen drawing contexts', () => {
       [7, 2, 0],
       [2, 14, 2],
     ]) {
+      store.setUi({ activeTool: 'pen' })
       const { doc } = store.getState()
       const original = doc.boards[0].shapes[0].subpaths[index]
       const junction = original.nodes.find((n) => n.p.x === x && n.p.y === y)!
@@ -461,10 +462,25 @@ describe('Pen drawing contexts', () => {
       expect(tool.hasActiveDrawing()).toBe(false)
       const after = store.getState().doc.boards[0].shapes
       expect(after).toHaveLength(2)
-      expect(after[0].subpaths[index]).toBe(original)
+      const source = after[0].subpaths[index]
       const branch = after[0].subpaths.at(-1)!
       expect(branch.nodes.map((n) => n.p)).toEqual([junction.p, end])
       expect(branch.nodes[0].id).not.toBe(junction.id)
+      const junctionId = branch.nodes[0].junctionId
+      expect(junctionId).toEqual(expect.any(String))
+      expect(source.nodes).toEqual(
+        original.nodes.map((node) => (node === junction ? { ...node, junctionId } : node)),
+      )
+      store.setUi({ activeTool: 'select' })
+      const nodeTool = createNodeTool(store)
+      nodeTool.pointerDown(ev(x, y))
+      nodeTool.pointerUp(ev(x + 1, y + 1, { suspendSnap: true }))
+      const moved = store.getState().doc.boards[0].shapes[0].subpaths
+      expect(moved[index].nodes.find((node) => node.id === junction.id)?.p).toEqual({
+        x: x + 1,
+        y: y + 1,
+      })
+      expect(moved.at(-1)?.nodes.map((node) => node.p)).toEqual([{ x: x + 1, y: y + 1 }, end])
     }
   })
 
@@ -546,7 +562,8 @@ describe('Pen drawing contexts', () => {
     const inserted = store.getState().doc
     const junction = inserted.boards[0].shapes[0].subpaths[0].nodes[1]
     click(tool, 7, 9)
-    const branch = store.getState().doc.boards[0].shapes[0].subpaths.at(-1)!
+    const drawn = store.getState().doc
+    const branch = drawn.boards[0].shapes[0].subpaths.at(-1)!
     expect(branch.nodes.map((n) => n.p)).toEqual([junction.p, { x: 7, y: 9 }])
     expect(branch.nodes[0]).toMatchObject({ mode: 'corner' })
     expect(branch.nodes[0].hOut).toBeUndefined()
@@ -556,18 +573,122 @@ describe('Pen drawing contexts', () => {
     expect(store.getState().doc).toBe(inserted)
     store.undo()
     expect(store.getState().doc).toBe(doc)
+    store.redo()
+    expect(store.getState().doc).toBe(inserted)
+    store.redo()
+    expect(store.getState().doc).toBe(drawn)
   })
 
-  it('moves a source junction independently of the coincident branch start', () => {
+  it('moves a split junction and every attached arm live, but not unrelated coincident nodes', () => {
     const { store, tool } = seeded()
     click(tool, 7, 4.25)
-    const selection = store.getState().selection
     click(tool, 7, 9)
     tool.keyDown('Escape')
-    store.dispatch(translateNodes(selection, 1, 0))
-    const { subpaths } = store.getState().doc.boards[0].shapes[0]
-    expect(subpaths[0].nodes[1].p).toEqual({ x: 8, y: 4.25 })
-    expect(subpaths.at(-1)?.nodes[0].p).toEqual({ x: 7, y: 4.25 })
+    // Resume at the open branch head as before. It becomes an interior node,
+    // so Pen can then start another branch from the original junction.
+    click(tool, 7, 4.25)
+    click(tool, 7, 1)
+    tool.keyDown('Escape')
+    click(tool, 7, 4.25)
+    click(tool, 10, 9)
+    tool.keyDown('Escape')
+    store.updateDoc('Add unrelated coincident anchor', (d) => {
+      d.shapes[0].subpaths.push({
+        id: 'independent',
+        closed: false,
+        nodes: [
+          { id: 'coincident', p: { x: 7, y: 4.25 }, mode: 'corner' },
+          { id: 'far', p: { x: 18, y: 12 }, mode: 'corner' },
+        ],
+      })
+    })
+    const { doc, selection } = store.getState()
+    const persisted = parseIconDoc(JSON.parse(JSON.stringify(doc)))
+    if (persisted.kind !== 'ok') throw new Error(persisted.kind)
+    const reloaded = createEditorStore(persisted.doc)
+    reloaded.setSelection(selection)
+    reloaded.setUi({ mode: 'node', activeTool: 'select' })
+    const read = () => reloaded.getState().doc.boards[0].shapes[0].subpaths
+    const initial = read()
+    const nodeTool = createNodeTool(reloaded)
+    nodeTool.pointerDown(ev(7, 4.25))
+    const to = ev(7.3, 5.25, { suspendSnap: true })
+    nodeTool.pointerMove(to)
+    const live = read()
+    for (const index of [0, 3, 4]) {
+      const movedIndex = index === 4 ? 0 : 1
+      expect(live[index].nodes[movedIndex].p).toEqual(to.pt)
+      for (const [i, node] of initial[index].nodes.entries()) {
+        if (i !== movedIndex) expect(live[index].nodes[i]).toEqual(node)
+      }
+    }
+    expect(live[0].nodes[1].hOut).toEqual({ x: 9.3, y: 5.25 })
+    expect(live[3].nodes[1].hOut).toBeUndefined()
+    expect(live[5]).toBe(initial[5])
+    nodeTool.pointerUp(to)
+    expect(read()).toEqual(live)
+    reloaded.undo()
+    expect(read()).toBe(initial)
+    reloaded.redo()
+    expect(read()).toEqual(live)
+
+    // Marquee selects all aliases; nudge each once. Inspector can also edit via one alias.
+    nodeTool.pointerDown(ev(4, 7))
+    nodeTool.pointerUp(ev(7.8, 4.8))
+    const picked = reloaded.getState().selection
+    expect(picked.nodes).toHaveLength(3)
+    reloaded.dispatch(translateNodes(picked, 1, 2))
+    const linked = () => [read()[0].nodes[1], read()[3].nodes[1], read()[4].nodes[0]]
+    expect(linked().map((node) => node.p)).toEqual(Array(3).fill({ x: 8.3, y: 7.25 }))
+    reloaded.dispatch(setNodePosition({ ...picked, nodes: picked.nodes.slice(-1) }, { x: 9 }))
+    expect(linked().map((node) => node.p)).toEqual(Array(3).fill({ x: 9, y: 7.25 }))
+  })
+
+  it('snaps a dragged junction to the grid instead of its own stationary alias', () => {
+    const { store, tool } = seeded()
+    click(tool, 7, 4.25)
+    click(tool, 7, 9)
+    tool.keyDown('Escape')
+    const nodeTool = createNodeTool(store)
+    nodeTool.pointerDown(ev(7, 4.25))
+    nodeTool.pointerMove(ev(7.25, 4.5))
+    // A non-excluded alias is inside the snap tolerance and would pin both axes.
+    const subpaths = store.getState().doc.boards[0].shapes[0].subpaths
+    expect(subpaths[0].nodes[1].p).toEqual({ x: 7.5, y: 4.5 })
+    expect(subpaths.at(-1)?.nodes[0].p).toEqual({ x: 7.5, y: 4.5 })
+    nodeTool.pointerUp(ev(7.25, 4.5))
+  })
+
+  it('drops an orphaned link after cutting the only branch segment, and restores it on undo', () => {
+    const { store, tool } = seeded()
+    click(tool, 7, 4.25)
+    click(tool, 7, 9)
+    tool.keyDown('Escape')
+    store.setUi({ activeTool: 'select' })
+    const nodeTool = createNodeTool(store)
+    click(nodeTool, 7, 7)
+    const sel = store.getState().selection
+    expect(sel.segment).toBeDefined()
+    store.dispatch(cutSelectedSegment(sel))
+    const links = () =>
+      store
+        .getState()
+        .doc.boards[0].shapes[0].subpaths.flatMap((sp) =>
+          sp.nodes.flatMap((node) => (node.junctionId ? [node.junctionId] : [])),
+        )
+    expect(links()).toEqual([])
+    store.undo()
+    expect(links()).toEqual(Array(2).fill(expect.any(String)))
+    expect(new Set(links()).size).toBe(1)
+  })
+
+  it('does not store a link on insertion or Escape before placing the branch', () => {
+    const { store, tool } = seeded()
+    click(tool, 7, 4.25)
+    const inserted = store.getState().doc
+    tool.keyDown('Escape')
+    expect(store.getState().doc).toBe(inserted)
+    expect(inserted.boards[0].shapes[0].subpaths[0].nodes[1]).not.toHaveProperty('junctionId')
   })
 
   it('undoes an insertion directly when no branch segment has been placed', () => {

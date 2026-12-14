@@ -4,6 +4,7 @@ import { pathData } from '../serialize'
 import { workspaceWithShapes } from '../test-fixtures/artboard-workspace'
 import type { PathShape, Style } from '../model'
 import { combinePaths } from './combine'
+import { translateNodes } from './nodes'
 
 function path(id: string, x: number, closed = true): PathShape {
   return {
@@ -119,4 +120,38 @@ describe('Combine Paths', () => {
       expect(combinePaths(board, { shapeIds, nodes: [] })).toBeUndefined()
     }
   })
+})
+
+it('keeps same-ID junction groups from different shapes independent after combine', () => {
+  const a = path('a', 0)
+  const b = path('b', 0)
+  for (const shape of [a, b]) {
+    const arm = path(`${shape.id}-arm`, 0, false).subpaths[0]
+    shape.subpaths.push(arm)
+    for (const sp of shape.subpaths) sp.nodes[0].junctionId = 'junction'
+  }
+  const doc = workspaceWithShapes([a, b])
+  const store = createEditorStore(doc)
+  const sel = { shapeIds: ['a', 'b'], nodes: [] }
+  const command = combinePaths(doc.boards[0], sel)
+  if (!command) throw new Error('expected a combine command')
+  store.dispatch(command)
+  store.dispatch(
+    translateNodes(
+      {
+        shapeIds: ['b'],
+        nodes: [
+          {
+            shapeId: 'b',
+            subpathId: a.subpaths[0].id,
+            nodeId: a.subpaths[0].nodes[0].id,
+          },
+        ],
+      },
+      1,
+      0,
+    ),
+  )
+  const [combined] = store.getState().doc.boards[0].shapes
+  expect(combined.subpaths.map((sp) => sp.nodes[0].p.x)).toEqual([1, 1, 0, 0])
 })

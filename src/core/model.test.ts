@@ -50,6 +50,39 @@ describe('workspace schema', () => {
     })
   })
 
+  it('requires persisted junction anchors to be coincident within each shape', () => {
+    const [a, b] = small.shapes[0].subpaths[0].nodes
+    const member = { ...a, junctionId: 'shared' }
+    const other = { ...b, junctionId: 'shared' }
+    const source = {
+      ...small.shapes[0],
+      subpaths: [{ id: 'source', closed: false, nodes: [member] }],
+    }
+    const branch = { id: 'branch', closed: false, nodes: [other] }
+    const parseBranch = () =>
+      parseIconDoc(
+        withBoards({
+          ...small,
+          shapes: [{ ...source, subpaths: [...source.subpaths, branch] }],
+        }),
+      )
+
+    expect(parseBranch()).toMatchObject({
+      kind: 'invalid',
+      reason: expect.stringContaining('junctionId: anchors in a junction must share coordinates'),
+    })
+    expect(
+      parseIconDoc(
+        withBoards({
+          ...small,
+          shapes: [source, { ...source, id: 'other', subpaths: [branch] }],
+        }),
+      ).kind,
+    ).toBe('ok')
+    branch.nodes = [{ ...other, p: member.p }]
+    expect(parseBranch().kind).toBe('ok')
+  })
+
   it.each([
     ['null', null],
     ['no boards', withBoards()],

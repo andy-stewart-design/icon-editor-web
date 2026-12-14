@@ -13,6 +13,7 @@ import {
 import { classifyCorner, isRoundableCorner, resolveCornerRadius } from '../geometry/rounded-path'
 import { isValidCornerRadius } from '../validation'
 import { resolveSegment, withoutSegment, type NodeRef, type Selection } from '../history'
+import { junctionMoveRefs, pruneJunctions } from '../junctions'
 import type { BoardContent, PathNode, PathShape, Pt, Subpath } from '../model'
 
 // Node commands. Each one is a single history entry. Recipes act on the node refs in the selection; a ref that no
@@ -43,6 +44,7 @@ const plainPt = (p: Pt): Pt => ({ x: p.x, y: p.y })
 // Deep copy of a node, so pure geometry functions and immer drafts never mix.
 export function plainNode(n: PathNode): PathNode {
   const out: PathNode = { id: n.id, p: plainPt(n.p), mode: n.mode }
+  if (n.junctionId !== undefined) out.junctionId = n.junctionId
   if (n.hIn) out.hIn = plainPt(n.hIn)
   if (n.hOut) out.hOut = plainPt(n.hOut)
   if (n.cornerRadius !== undefined) out.cornerRadius = n.cornerRadius
@@ -72,15 +74,16 @@ function sameValue(a: unknown, b: unknown): boolean {
 function editSubpaths(
   refs: readonly NodeRef[],
   f: (sp: Subpath, nodeIds: ReadonlySet<string>) => Subpath,
+  moveJunctions = false,
 ): Recipe {
-  const wanted = new Map<string, Set<string>>()
-  for (const r of refs) {
-    const key = `${r.shapeId}\u0000${r.subpathId}`
-    const set = wanted.get(key) ?? new Set<string>()
-    set.add(r.nodeId)
-    wanted.set(key, set)
-  }
-  return (doc: Pick<BoardContent, 'shapes'>) => {
+  return (doc) => {
+    const wanted = new Map<string, Set<string>>()
+    for (const r of moveJunctions ? junctionMoveRefs(doc.shapes, refs) : refs) {
+      const key = `${r.shapeId}\u0000${r.subpathId}`
+      const set = wanted.get(key) ?? new Set<string>()
+      set.add(r.nodeId)
+      wanted.set(key, set)
+    }
     for (const shape of doc.shapes) {
       shape.subpaths.forEach((sp, i) => {
         const ids = wanted.get(`${shape.id}\u0000${sp.id}`)
@@ -102,12 +105,14 @@ function moveNodesWith(
   return { ...sp, nodes: sp.nodes.map((n) => (ids.has(n.id) ? moveAnchor(n, target(n)) : n)) }
 }
 
+function moveAnchors(refs: readonly NodeRef[], target: (n: PathNode) => Pt): Recipe {
+  return editSubpaths(refs, (sp, ids) => moveNodesWith(sp, ids, target), true)
+}
+
 // Translates each listed node by (dx, dy) relative to the doc the recipe is applied to. Handles move with the anchor.
 export function moveNodesRecipe(refs: readonly NodeRef[], dx: number, dy: number): Recipe {
   if (dx === 0 && dy === 0) return () => {}
-  return editSubpaths(refs, (sp, ids) =>
-    moveNodesWith(sp, ids, (n) => ({ x: n.p.x + dx, y: n.p.y + dy })),
-  )
+  return moveAnchors(refs, (n) => ({ x: n.p.x + dx, y: n.p.y + dy }))
 }
 
 // Moves one handle of a node to pt. The node's mode is applied to the opposite handle (see moveHandle).
@@ -138,9 +143,7 @@ export function translateNodes(
 export function setNodePosition(sel: Selection, pos: { x?: number; y?: number }): Command {
   return {
     label: 'Set node position',
-    recipe: editSubpaths(sel.nodes, (sp, ids) =>
-      moveNodesWith(sp, ids, (n) => ({ x: pos.x ?? n.p.x, y: pos.y ?? n.p.y })),
-    ),
+    recipe: moveAnchors(sel.nodes, (n) => ({ x: pos.x ?? n.p.x, y: pos.y ?? n.p.y })),
     selectionAfter: sel,
   }
 }
@@ -300,7 +303,7 @@ export function deleteSelectedNodes(sel: Selection, mode: DeleteNodesMode): Comm
         if (!touched) next.push(shape)
         else {
           changed = true
-          if (subpaths.length) next.push({ ...shape, subpaths })
+          if (subpaths.length) next.push({ ...shape, subpaths: pruneJunctions(subpaths) })
         }
       }
       if (changed) d.shapes = next
@@ -318,11 +321,16 @@ export function cutSelectedSegment(sel: Selection): Command {
       const resolved = resolveSegment(doc, ref)
       if (!resolved) return
       const i = doc.shapes.findIndex((s) => s.id === ref.shapeId)
-      const { subpaths } = doc.shapes[i]
+      const shape = doc.shapes[i]
+      const { subpaths } = shape
       const j = subpaths.findIndex((sp) => sp.id === ref.subpathId)
       const runs = cutSegmentAt(plainSubpath(resolved.subpath), resolved.segment.index)
       subpaths.splice(j, 1, ...runs)
       if (!subpaths.length) doc.shapes.splice(i, 1)
+      else {
+        const pruned = pruneJunctions(subpaths)
+        if (pruned !== subpaths) shape.subpaths = pruned
+      }
     },
     selectionAfter: withoutSegment(sel),
   }
@@ -384,16 +392,25 @@ export function drawContour(
   next: Subpath,
   previous?: Subpath,
   edit: 'draw' | 'continuation' = 'draw',
+  branchSource?: PathNode,
 ): Command | null {
   const target = doc.shapes.find((s) => s.id === pinned.id)
   if (!target || target.subpaths !== pinned.subpaths || next === previous) return null
   const index = previous ? target.subpaths.indexOf(previous) : -1
   if (previous && index < 0) return null
+  const junctionId = next.nodes[0]?.junctionId
+  const sourceIndex = branchSource
+    ? target.subpaths.findIndex((sp) => sp.nodes.includes(branchSource))
+    : -1
+  if (branchSource && (index >= 0 || sourceIndex < 0 || junctionId === undefined)) return null
+  const nodeIndex = branchSource ? target.subpaths[sourceIndex].nodes.indexOf(branchSource) : -1
   return {
     label: edit === 'continuation' ? 'Set continuation handle' : 'Draw contour',
     recipe: (draft) => {
       const shape = draft.shapes.find((s) => s.id === pinned.id)
       if (!shape || original(shape)?.subpaths !== pinned.subpaths) return
+      if (branchSource && branchSource.junctionId !== junctionId)
+        shape.subpaths[sourceIndex].nodes[nodeIndex].junctionId = junctionId
       if (index < 0) shape.subpaths.push(next)
       else shape.subpaths[index] = next
     },

@@ -16,7 +16,12 @@ import { DRAG_THRESHOLD_PX, HIT_TOLERANCE_PX } from './selectTool'
 import type { OverlayPrimitive, PenContext, Tool, ToolEvent, ToolHost } from './types'
 
 type Endpoint = NonNullable<ReturnType<typeof resolvePenEndpoint>>
-type Destination = { shape: PathShape; endpoint: Endpoint | null; inserted?: true }
+type Destination = {
+  shape: PathShape
+  endpoint: Endpoint | null
+  branchSource?: PathNode
+  inserted?: true
+}
 type Targets = SnapResult['targets']
 
 // A pending first press carries its destination until release. Resuming pulls only the continuation
@@ -44,7 +49,7 @@ function withHandle(node: PathNode, handle: Pt | null): PathNode {
   }
 }
 
-// A branch is a separate contour, not a linked node in the source contour.
+// A branch has its own contour handles and is linked only on the first segment commit.
 function branchStart(p: Pt): PathNode {
   return { id: newId(), p: { ...p }, mode: 'corner' }
 }
@@ -172,7 +177,8 @@ export function createPenTool(
     const doc = activeContent(state)
     const command = newShape
       ? addShapeCommand('Draw path', newShape)
-      : pinned && drawContour(doc, pinned.shape, contour, pinned.endpoint?.subpath, edit)
+      : pinned &&
+        drawContour(doc, pinned.shape, contour, pinned.endpoint?.subpath, edit, pinned.branchSource)
     if (!shapeId || !command || tx) {
       finish()
       return
@@ -278,6 +284,7 @@ export function createPenTool(
           return
         }
         start = { shape, endpoint: target.kind === 'resume' ? target.endpoint : null }
+        if (target.kind === 'branch') start.branchSource = target.node
         if (target.kind === 'resume' || target.kind === 'branch') {
           press = {
             start,
@@ -337,9 +344,8 @@ export function createPenTool(
           const node =
             contour?.id === at.subpathId && contour.nodes.find((n) => n.id === ref.nodeId)
           if (!shape || !node) return
-          // The junction stays in the source contour. Only a subsequent point
-          // commits the independent, coincident start of the branch.
-          destination = { shape, endpoint: null, inserted: true }
+          // Only a subsequent point commits the branch and its junction link.
+          destination = { shape, endpoint: null, branchSource: node, inserted: true }
           provisional = branchStart(node.p)
           fresh = true
           track(e)
@@ -379,7 +385,11 @@ export function createPenTool(
       const node = p.node
       if (endpoint) commit(extendPenContour(endpoint.subpath, endpoint.end, [node], false), e)
       else if (provisional) {
-        const path = committedPath([provisional, node], false)
+        const source = destination?.branchSource
+        const first = source
+          ? { ...provisional, junctionId: source.junctionId ?? newId() }
+          : provisional
+        const path = committedPath([first, node], false)
         commit(path.subpaths[0], e, context.mode === 'shape' ? path : undefined)
       } else {
         provisional = node

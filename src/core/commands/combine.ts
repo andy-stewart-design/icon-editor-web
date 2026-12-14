@@ -23,21 +23,15 @@ export function combinePaths(doc: BoardContent, selection: Selection): Command |
   )
     return
 
-  // Reserve even the IDs of contours not yet visited so only repeats are renamed.
-  const reserved = new Set(paths.flatMap((path) => path.subpaths.map(({ id }) => id)))
-  const nextSuffix = new Map<string, number>()
-  const contourId = (id: string) => {
-    let suffix = nextSuffix.get(id)
-    if (suffix === undefined) {
-      nextSuffix.set(id, 2)
-      return id
-    }
-    while (reserved.has(`${id}-${suffix}`)) suffix++
-    const next = `${id}-${suffix}`
-    nextSuffix.set(id, suffix + 1)
-    reserved.add(next)
-    return next
-  }
+  // Reserve even IDs not yet visited so only repeats are renamed.
+  const contourId = uniqueIds(paths.flatMap((path) => path.subpaths.map(({ id }) => id)))
+  const junctionId = uniqueIds(
+    paths.flatMap((path) =>
+      path.subpaths.flatMap((sp) =>
+        sp.nodes.flatMap((node) => (node.junctionId === undefined ? [] : [node.junctionId])),
+      ),
+    ),
+  )
 
   // Keep the topmost shape's style and radius default. Override inherited radii only where they'd change.
   const defaultRadius = top.defaultCornerRadius ?? 0
@@ -45,16 +39,23 @@ export function combinePaths(doc: BoardContent, selection: Selection): Command |
     ...top,
     subpaths: paths.flatMap((path) => {
       const radius = path.defaultCornerRadius ?? 0
+      const remapped = new Map<string, string>()
       return path.subpaths.map((subpath) => {
         const id = contourId(subpath.id)
-        if (radius === defaultRadius) return id === subpath.id ? subpath : { ...subpath, id }
-        return {
-          ...subpath,
-          id,
-          nodes: subpath.nodes.map((node) =>
-            node.cornerRadius === undefined ? { ...node, cornerRadius: radius } : node,
-          ),
-        }
+        const nodes = subpath.nodes.map((node) => {
+          const old = node.junctionId
+          const link = old === undefined ? undefined : (remapped.get(old) ?? junctionId(old))
+          if (old !== undefined && link !== undefined) remapped.set(old, link)
+          const inherit = radius !== defaultRadius && node.cornerRadius === undefined
+          if (!inherit && link === old) return node
+          return {
+            ...node,
+            ...(inherit && { cornerRadius: radius }),
+            ...(link !== old && { junctionId: link }),
+          }
+        })
+        if (nodes.some((node, i) => node !== subpath.nodes[i])) return { ...subpath, id, nodes }
+        return id === subpath.id ? subpath : { ...subpath, id }
       })
     }),
   }
@@ -66,5 +67,22 @@ export function combinePaths(doc: BoardContent, selection: Selection): Command |
       )
     },
     selectionAfter: { shapeIds: [combined.id], nodes: [] },
+  }
+}
+
+function uniqueIds(ids: string[]) {
+  const reserved = new Set(ids)
+  const nextSuffix = new Map<string, number>()
+  return (id: string) => {
+    let suffix = nextSuffix.get(id)
+    if (suffix === undefined) {
+      nextSuffix.set(id, 2)
+      return id
+    }
+    while (reserved.has(`${id}-${suffix}`)) suffix++
+    const next = `${id}-${suffix}`
+    nextSuffix.set(id, suffix + 1)
+    reserved.add(next)
+    return next
   }
 }

@@ -318,7 +318,7 @@ function createHandles(
   prev: PathNode | undefined,
   next: PathNode | undefined,
 ): PathNode {
-  const out: PathNode = { id: node.id, p: node.p, mode }
+  const out: PathNode = { ...retractHandles(node), mode }
   const p = node.p
   const dN = next ? dist(p, next.p) : 0
   const dP = prev ? dist(p, prev.p) : 0
