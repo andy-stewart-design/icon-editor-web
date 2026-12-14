@@ -17,6 +17,9 @@ importers:
       bezier-js:
         specifier: ^6.1.4
         version: 6.1.4
+      designer-ui:
+        specifier: ^0.0.0
+        version: 0.0.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       immer:
         specifier: ^11.2.10
         version: 11.2.10
@@ -778,6 +781,11 @@ packages:
   depd@2.0.0:
     resolution: {integrity: sha512-g7nH6P6dyDioJogAAGprGpCtVImJhpPk/roCzdb3fIh61/s/nPsfR6onyMwkCAR/OlC3yBC0lESvUoQEAssIrw==}
     engines: {node: '>= 0.8'}
+
+  designer-ui@0.0.0:
+    resolution: {integrity: sha512-rwc6aAeuMk1Dx0Ht+R3XHfexGq+uGPUaG0ieCEU37XtM/2gW77EnQi1+nEmLQsT1+Zinu6VeO4Lzr4EvFjZBZw==}
+    peerDependencies:
+      react: ^19.0.0
 
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
@@ -1863,6 +1871,16 @@ snapshots:
       ms: 2.1.3
 
   depd@2.0.0: {}
+
+  designer-ui@0.0.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      '@base-ui/react': 1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react: 19.3.1
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - '@types/react'
+      - date-fns
+      - react-dom
 
   detect-libc@2.1.2: {}
 
