@@ -16,7 +16,7 @@ import { DRAG_THRESHOLD_PX, HIT_TOLERANCE_PX } from './selectTool'
 import type { OverlayPrimitive, PenContext, Tool, ToolEvent, ToolHost } from './types'
 
 type Endpoint = NonNullable<ReturnType<typeof resolvePenEndpoint>>
-type Destination = { shape: PathShape; endpoint: Endpoint | null }
+type Destination = { shape: PathShape; endpoint: Endpoint | null; inserted?: true }
 type Targets = SnapResult['targets']
 
 // A pending first press carries its destination until release. Resuming pulls only the continuation
@@ -42,6 +42,11 @@ function withHandle(node: PathNode, handle: Pt | null): PathNode {
     hOut: handle,
     hIn: { x: 2 * p.x - handle.x, y: 2 * p.y - handle.y },
   }
+}
+
+// A branch is a separate contour, not a linked node in the source contour.
+function branchStart(p: Pt): PathNode {
+  return { id: newId(), p: { ...p }, mode: 'corner' }
 }
 
 // Single-subpath path with an empty style, so it inherits the artboard defaults. Ids come from newId().
@@ -70,6 +75,7 @@ export function createPenTool(
   let insertion: {
     shape: PathShape
     at: Parameters<typeof insertNode>[2]
+    subpathIndex: number
     origin: Pt
     dragged: boolean
   } | null = null
@@ -259,6 +265,7 @@ export function createPenTool(
           const { hit } = target
           insertion = {
             shape,
+            subpathIndex: hit.subpathIndex,
             at: {
               shapeId: shape.id,
               subpathId: shape.subpaths[hit.subpathIndex].id,
@@ -271,10 +278,10 @@ export function createPenTool(
           return
         }
         start = { shape, endpoint: target.kind === 'resume' ? target.endpoint : null }
-        if (start.endpoint) {
+        if (target.kind === 'resume' || target.kind === 'branch') {
           press = {
             start,
-            node: start.endpoint.node,
+            node: target.kind === 'branch' ? branchStart(target.node.p) : target.endpoint.node,
             closing: false,
             origin: e.pt,
             dragged: false,
@@ -308,13 +315,34 @@ export function createPenTool(
       if (insertion) {
         if (!validate()) return
         move(e)
-        const { at, dragged } = insertion
+        const { at, dragged, subpathIndex } = insertion
         insertion = null
         const state = host.getState()
         const { selection, tx } = state
         const doc = activeContent(state)
         if (!dragged && !tx) {
-          host.dispatch(insertNode(doc, selection, at))
+          const command = insertNode(doc, selection, at)
+          const ref = command.selectionAfter?.nodes[0]
+          if (command.selectionAfter === selection || !ref) return
+          const boardId = drawingBoardId
+          transitioning = true
+          try {
+            host.dispatch(command)
+          } finally {
+            transitioning = false
+          }
+          if (!boardId || drawingBoardId !== boardId || !validate()) return
+          const shape = currentShape(at.shapeId)
+          const contour = shape?.subpaths[subpathIndex]
+          const node =
+            contour?.id === at.subpathId && contour.nodes.find((n) => n.id === ref.nodeId)
+          if (!shape || !node) return
+          // The junction stays in the source contour. Only a subsequent point
+          // commits the independent, coincident start of the branch.
+          destination = { shape, endpoint: null, inserted: true }
+          provisional = branchStart(node.p)
+          fresh = true
+          track(e)
         }
         return
       }
@@ -419,8 +447,9 @@ export function createPenTool(
       insertion = null
       resetHover()
       if (direction === 'undo' && provisional) {
+        const consume = !destination?.inserted
         finish()
-        return true
+        if (consume) return true
       }
       transitioning = true
       return false
@@ -496,6 +525,7 @@ export function createPenTool(
       }
       // A cue replaces the ordinary marker at the same spot.
       if (resume) mark('penResume', resume.p)
+      if (idleTarget?.kind === 'branch') mark('nodeHover', idleTarget.node.p)
       if (projected) mark('nodeHover', projected)
       if (showClose && shape) mark('closeTarget', close.p)
       for (const n of [...placed, ...(pending ? [pending] : [])]) {

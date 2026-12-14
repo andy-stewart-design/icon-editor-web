@@ -1,5 +1,6 @@
 import { arcNearEdge, retainedPoint, inheritedCornerShape } from '../test-fixtures/rounded-corner'
 import { describe, expect, it } from 'vitest'
+import { nearestVisiblePiece } from '../geometry/hit'
 import { segmentsOf } from '../geometry/segments'
 import type { PathNode, PathShape, Subpath } from '../model'
 import { idlePenTarget, extendPenContour, resolvePenEndpoint } from './penTarget'
@@ -148,6 +149,23 @@ it('clips segment targeting at the board edge without hiding editing anchors', (
   expect(idlePenTarget(path, pt(-2), 16, board).kind).toBe('empty')
   expect(idlePenTarget(path, pt(0), 16, board).kind).toBe('insert')
   expect(idlePenTarget(path, pt(-10), 16, board).kind).toBe('resume')
-  expect(idlePenTarget(path, pt(-6), 16, board).kind).toBe('blocked')
+  expect(idlePenTarget(path, pt(-6), 16, board).kind).toBe('branch')
   expect(idlePenTarget(path, pt(-2), 16, { ...board, clipToArtboard: false }).kind).toBe('insert')
+})
+
+it('blocks retained-edge splits that would shrink the fitted rounding', () => {
+  const path = {
+    ...inheritedCornerShape,
+    defaultCornerRadius: 20000,
+    subpaths: inheritedCornerShape.subpaths.map((sp) => ({
+      ...sp,
+      nodes: sp.nodes.map((n) => ({ ...n, p: pt(n.p.x * 1000, n.p.y * 1000) })),
+    })),
+  }
+  // The corner consumes almost the entire edge. Zoom into the midpoint of
+  // the tiny visible remainder: the nearest hit is a line, not the arc.
+  const point = pt(0.00005, 10000 - 0.00005)
+  const board = { size: 24000, strokeWidth: 2, clipToArtboard: false }
+  expect(nearestVisiblePiece(path, point)?.kind).toBe('retained')
+  expect(idlePenTarget(path, point, 1e6, board).kind).toBe('blocked')
 })

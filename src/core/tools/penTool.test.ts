@@ -1,7 +1,8 @@
 import { arcNearEdge, retainedPoint, roundedCornerShape } from '../test-fixtures/rounded-corner'
 import { contentOfFirstBoard, workspaceWithShapes } from '../test-fixtures/artboard-workspace'
 import { describe, expect, it } from 'vitest'
-import { segmentsOf } from '../geometry/segments'
+import { translateNodes } from '../commands/nodes'
+import { evalSegment, segmentsOf } from '../geometry/segments'
 import { serializeBody } from '../serialize'
 import { createDefaultDoc, type PathShape } from '../model'
 import { createEditorStore, toolContext } from '../store'
@@ -168,7 +169,7 @@ const click = (tool: Tool, x: number, y: number, options?: Partial<ToolEvent>) =
   tool.pointerUp(event)
 }
 
-function seeded(mode: 'node' | 'shape' = 'node') {
+function seeded(mode: 'node' | 'shape' = 'node', duplicateContourIds = false) {
   const a: PathShape = {
     id: 'a',
     type: 'path',
@@ -191,7 +192,7 @@ function seeded(mode: 'node' | 'shape' = 'node') {
         ],
       },
       {
-        id: 'closed',
+        id: duplicateContourIds ? 'curve' : 'closed',
         closed: true,
         nodes: [
           { id: 'closedHead', p: { x: 2, y: 14 }, mode: 'corner' },
@@ -419,7 +420,7 @@ describe('Pen drawing contexts', () => {
     expect(shape.subpaths[1]).toBe(original)
   })
 
-  it('shows open interior and closed anchors without making them interactive', () => {
+  it('starts branches at open interior and closed anchors without editing the source contour', () => {
     const { store, tool } = seeded()
     store.updateDoc('Seed interior', (d) => {
       d.shapes[0].subpaths[0].nodes.splice(1, 0, {
@@ -437,18 +438,34 @@ describe('Pen drawing contexts', () => {
       { kind: 'anchor', p: { x: 2, y: 14 } },
       { kind: 'anchor', p: { x: 12, y: 14 } },
     ])
-    const { doc } = store.getState()
-    for (const [x, y] of [
-      [7, 2],
-      [2, 14],
+    for (const [x, y, index] of [
+      [7, 2, 0],
+      [2, 14, 2],
     ]) {
+      const { doc } = store.getState()
+      const original = doc.boards[0].shapes[0].subpaths[index]
+      const junction = original.nodes.find((n) => n.p.x === x && n.p.y === y)!
       tool.hover?.(ev(x, y))
-      expect(tool.overlay().some((p) => p.kind === 'penResume' || p.kind === 'nodeHover')).toBe(
-        false,
-      )
-      click(tool, x, y)
+      expect(tool.overlay()).toContainEqual({ kind: 'nodeHover', p: junction.p })
+      click(tool, x, y, { snap: () => noSnap({ x: 18, y: 8 }) })
+      expect(tool.hasActiveDrawing()).toBe(true)
+      expect(store.getState().doc).toBe(doc)
+      const end = { x, y: y + 4 }
+      tool.hover?.(ev(end.x, end.y))
+      const draft = tool.overlay().find((p) => p.kind === 'draft')?.shape.subpaths[0]
+      expect(draft?.nodes.map((n) => n.p)).toEqual([junction.p, end])
+      click(tool, end.x, end.y)
+      tool.pointerDown(ev(20, 20))
+      tool.keyDown('Escape')
+      tool.pointerUp(ev(20, 20))
+      expect(tool.hasActiveDrawing()).toBe(false)
+      const after = store.getState().doc.boards[0].shapes
+      expect(after).toHaveLength(2)
+      expect(after[0].subpaths[index]).toBe(original)
+      const branch = after[0].subpaths.at(-1)!
+      expect(branch.nodes.map((n) => n.p)).toEqual([junction.p, end])
+      expect(branch.nodes[0].id).not.toBe(junction.id)
     }
-    expect(store.getState().doc).toBe(doc)
   })
 
   it('still allows a disconnected contour over an unselected shape', () => {
@@ -477,17 +494,30 @@ describe('Pen drawing contexts', () => {
       expect(sp.nodes[1].p).toEqual({ x: 7, y: projectedY })
       expect(sp.nodes[1].mode).toBe(index === 0 ? 'smooth' : 'corner')
       const marker = { kind: 'anchor', p: sp.nodes[1].p }
-      expect(tool.overlay().filter((p) => p.kind === 'anchor' && p.p === sp.nodes[1].p)).toEqual([
-        marker,
-      ])
-      expect(tool.overlay().some((p) => p.kind === 'draft')).toBe(false)
-      tool.hover?.(e)
-      expect(tool.overlay()).toContainEqual(marker)
+      expect(
+        tool.overlay().filter((p) => p.kind === 'anchor' && p.p.x === 7 && p.p.y === projectedY),
+      ).toEqual([marker])
+      expect(tool.hasActiveDrawing()).toBe(true)
+      const draft = tool.overlay().find((p) => p.kind === 'draft')?.shape.subpaths[0]
+      expect(draft?.nodes.map((n) => n.p)).toEqual([sp.nodes[1].p, { x: 18, y: 8 }])
+      if (index === 0) {
+        const [source] = segmentsOf(doc.boards[0].shapes[0].subpaths[0])
+        for (const [i, half] of segmentsOf(sp).entries()) {
+          const expected = evalSegment(source, (i + 0.3) / 2)
+          expect(evalSegment(half, 0.3)).toEqual({
+            x: expect.closeTo(expected.x),
+            y: expect.closeTo(expected.y),
+          })
+        }
+      }
       tool.hover?.(ev(22, 22))
       expect(tool.overlay()).toContainEqual(marker)
       expect(selection.nodes[0].nodeId).toBe(sp.nodes[1].id)
       expect(toolContext(ui)).toBe('node-pen')
       expect(history.past.at(-1)?.label).toBe('Insert node')
+      tool.keyDown('Escape')
+      expect(tool.hasActiveDrawing()).toBe(false)
+      expect(store.getState().doc).toBe(after)
     }
     expect(store.getState().history.past).toHaveLength(2)
     store.undo()
@@ -495,6 +525,56 @@ describe('Pen drawing contexts', () => {
     expect(tool.overlay()).toContainEqual({ kind: 'anchor', p: { x: 7, y: 4.25 } })
     store.undo()
     expect(tool.overlay()).not.toContainEqual({ kind: 'anchor', p: { x: 7, y: 4.25 } })
+    expect(store.getState().doc).toBe(doc)
+  })
+
+  it('blocks segment insertion when the hit contour ID also addresses an earlier contour', () => {
+    const { store, tool, doc } = seeded('node', true)
+    const event = ev(7, 14)
+    tool.hover?.(event)
+    expect(tool.overlay()).not.toContainEqual({ kind: 'nodeHover', p: event.pt })
+    tool.pointerDown(event)
+    tool.pointerUp(event)
+    expect(store.getState().doc).toBe(doc)
+    expect(store.getState().history.past).toHaveLength(0)
+    expect(tool.hasActiveDrawing()).toBe(false)
+  })
+
+  it('draws from an inserted junction and keeps insertion and the first branch segment separately undoable', () => {
+    const { store, tool, doc } = seeded()
+    click(tool, 7, 4.25)
+    const inserted = store.getState().doc
+    const junction = inserted.boards[0].shapes[0].subpaths[0].nodes[1]
+    click(tool, 7, 9)
+    const branch = store.getState().doc.boards[0].shapes[0].subpaths.at(-1)!
+    expect(branch.nodes.map((n) => n.p)).toEqual([junction.p, { x: 7, y: 9 }])
+    expect(branch.nodes[0]).toMatchObject({ mode: 'corner' })
+    expect(branch.nodes[0].hOut).toBeUndefined()
+    expect(branch.nodes[0].id).not.toBe(junction.id)
+    tool.keyDown('Escape')
+    store.undo()
+    expect(store.getState().doc).toBe(inserted)
+    store.undo()
+    expect(store.getState().doc).toBe(doc)
+  })
+
+  it('moves a source junction independently of the coincident branch start', () => {
+    const { store, tool } = seeded()
+    click(tool, 7, 4.25)
+    const selection = store.getState().selection
+    click(tool, 7, 9)
+    tool.keyDown('Escape')
+    store.dispatch(translateNodes(selection, 1, 0))
+    const { subpaths } = store.getState().doc.boards[0].shapes[0]
+    expect(subpaths[0].nodes[1].p).toEqual({ x: 8, y: 4.25 })
+    expect(subpaths.at(-1)?.nodes[0].p).toEqual({ x: 7, y: 4.25 })
+  })
+
+  it('undoes an insertion directly when no branch segment has been placed', () => {
+    const { store, tool, doc } = seeded()
+    click(tool, 7, 4.25)
+    store.undo()
+    expect(tool.hasActiveDrawing()).toBe(false)
     expect(store.getState().doc).toBe(doc)
   })
 
