@@ -13,10 +13,10 @@ import s from './styles.module.css'
 
 const SNAP_RING_RADIUS = 4 // screen px
 const HOVER_EXTRA_PX = 4 // screen px added to the shape's stroke width so the hover halo reads around it
-const ANCHOR_HALF = 3 // half the side of a node square, screen px
+const ANCHOR_RADIUS = 4.5 // half the side of a node square, screen px
 const HANDLE_DOT_RADIUS = 3 // screen px
 const CLOSE_RING_RADIUS = 7 // screen px
-const HOVER_RING_HALF = 6 // half the side of the node hover ring, screen px
+const HOVER_RING_RADIUS = 9 // half the side of the node hover ring, screen px
 
 // Draft markup matches the content layer: the document's stroke width, caps and joins apply unless the shape overrides them.
 function DraftPath({
@@ -104,13 +104,12 @@ export default function ToolOverlay({
         if (p.kind === 'anchor') {
           const c = docToScreen(vp, p.p)
           return (
-            <rect
+            <circle
               key={i}
               className={p.selected ? s.anchorSelected : s.anchor}
-              x={c.x - ANCHOR_HALF}
-              y={c.y - ANCHOR_HALF}
-              width={ANCHOR_HALF * 2}
-              height={ANCHOR_HALF * 2}
+              cx={c.x}
+              cy={c.y}
+              r={ANCHOR_RADIUS}
             />
           )
         }
@@ -133,7 +132,7 @@ export default function ToolOverlay({
               className={resume ? s.penResume : s.penEndpoint}
               cx={c.x}
               cy={c.y}
-              r={resume ? 8 : 4}
+              r={resume ? 6 : 4}
             />
           )
         }
@@ -164,16 +163,7 @@ export default function ToolOverlay({
         }
         if (p.kind === 'nodeHover') {
           const c = docToScreen(vp, p.p)
-          return (
-            <rect
-              key={i}
-              className={s.nodeHover}
-              x={c.x - HOVER_RING_HALF}
-              y={c.y - HOVER_RING_HALF}
-              width={HOVER_RING_HALF * 2}
-              height={HOVER_RING_HALF * 2}
-            />
-          )
+          return <circle key={i} className={s.nodeHover} cx={c.x} cy={c.y} r={HOVER_RING_RADIUS} />
         }
         if (p.kind === 'segmentHover') {
           const a = docToScreen(vp, p.from)

@@ -92,7 +92,7 @@
 }
 
 .penResume {
-  fill: none;
+  fill: color-mix(in srgb, var(--ui-color-foreground-accent) 60%, transparent);
   stroke: var(--ui-color-foreground-accent);
   stroke-width: 2px;
 }
