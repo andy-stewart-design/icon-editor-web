@@ -3,7 +3,7 @@ import { isNodeSelect, docToScreen, nodeOverlay } from '../../../core'
 import { useEditor, useActiveContent, useBoardViewport } from '../../../hooks/use-editor'
 import s from './styles.module.css'
 
-const ANCHOR_HALF = 3 // half the side of an anchor square, screen px
+const ANCHOR_RADIUS = 4.5 // half the side of an anchor square, screen px
 const HANDLE_DOT_RADIUS = 3 // screen px
 
 // Static node display for the Node tool: every anchor of the selected shapes (selected ones filled) and the handles of
@@ -34,13 +34,12 @@ export default function NodeOverlay() {
         if (p.kind === 'anchor') {
           const c = docToScreen(vp, p.p)
           return (
-            <rect
+            <circle
               key={i}
               className={p.selected ? s.anchorSelected : s.anchor}
-              x={c.x - ANCHOR_HALF}
-              y={c.y - ANCHOR_HALF}
-              width={ANCHOR_HALF * 2}
-              height={ANCHOR_HALF * 2}
+              cx={c.x}
+              cy={c.y}
+              r={ANCHOR_RADIUS}
             />
           )
         }

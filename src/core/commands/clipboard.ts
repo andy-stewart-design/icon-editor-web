@@ -2,6 +2,7 @@ import type { Command } from '../commands'
 import { selectionBounds } from '../geometry/bounds'
 import { translate } from '../geometry/transform'
 import { resolveSegment, type Selection } from '../history'
+import { pruneJunctions } from '../junctions'
 import type { BoardContent, PathNode, PathShape, Pt } from '../model'
 import { cloneWithNewIds, deleteSelection } from './arrange'
 import { deleteSelectedNodes, selectedNodes } from './nodes'
@@ -122,7 +123,10 @@ export function pasteClipboard(
     if (points) {
       shape.subpaths = shape.subpaths.filter((sp) => {
         if (sp.nodes.length === 1) {
-          loose.push(sp.nodes[0])
+          // A pasted loose point becomes a new contour node, not a new attached arm.
+          const node = { ...sp.nodes[0] }
+          delete node.junctionId
+          loose.push(node)
           return false
         }
         for (const node of sp.nodes) {
@@ -135,6 +139,7 @@ export function pasteClipboard(
         return true
       })
       if (!shape.subpaths.length) continue
+      shape.subpaths = pruneJunctions(shape.subpaths)
     }
     shapes.push(shape)
     if (!owner) selectionAfter.shapeIds.push(shape.id)

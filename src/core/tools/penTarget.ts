@@ -1,4 +1,6 @@
 import { nearestVisiblePiece } from '../geometry/hit'
+import { insertNodeAt } from '../geometry/nodes'
+import { evaluateRoundedSubpath, resolveCornerRadius } from '../geometry/rounded-path'
 import type { BoardContent, PathNode, PathShape, Pt, Subpath } from '../model'
 import { HIT_TOLERANCE_PX } from './selectTool'
 
@@ -36,23 +38,60 @@ export function resolvePenEndpoint(shape: PathShape, pt: Pt, zoom: number): PenE
   return best
 }
 
-// Idle Node Pen uses the raw pointer for both the cue and the press. Anchors
-// that cannot resume consume the hit rather than starting a disconnected contour.
+// A source split preserves the lines and cubics, but may change an arc fit
+// (for example, by shortening an edge that limits a large corner radius).
+function preservesRoundedGeometry(shape: PathShape, sp: Subpath, segIndex: number, t: number) {
+  const radius = shape.defaultCornerRadius
+  if (!sp.nodes.some((node) => resolveCornerRadius(node, radius) > 0)) return true
+  const split = insertNodeAt(sp, segIndex, t, 'pen-split-preview')
+  const arcs = (contour: Subpath) =>
+    evaluateRoundedSubpath(contour, radius).pieces.filter((piece) => piece.kind === 'arc')
+  const before = arcs(sp)
+  const after = arcs(split)
+  const near = (a: number, b: number) => Math.abs(a - b) <= 1e-7
+  const samePoint = (a: Pt, b: Pt) => near(a.x, b.x) && near(a.y, b.y)
+  return (
+    before.length === after.length &&
+    before.every((arc, i) => {
+      const next = after[i]
+      return (
+        arc.cornerId === next.cornerId &&
+        near(arc.radius, next.radius) &&
+        near(arc.sweep, next.sweep) &&
+        samePoint(arc.center, next.center) &&
+        samePoint(arc.start, next.start) &&
+        samePoint(arc.end, next.end)
+      )
+    })
+  )
+}
+
+// Idle Node Pen uses the raw pointer for both the cue and the press. Prefer
+// the nearest anchor, favoring endpoint resumption at a coincident junction.
 export function idlePenTarget(
   shape: PathShape,
   pt: Pt,
   zoom: number,
   board: Pick<BoardContent, 'size' | 'strokeWidth' | 'clipToArtboard'>,
 ) {
+  if (!Number.isFinite(zoom) || zoom <= 0) return { kind: 'empty' } as const
   const endpoint = resolvePenEndpoint(shape, pt, zoom)
-  if (endpoint) return { kind: 'resume', endpoint } as const
+  const distance = (p: Pt) => Math.hypot(pt.x - p.x, pt.y - p.y)
   const tolerance = HIT_TOLERANCE_PX / zoom
-  if (
-    shape.subpaths.some((sp) =>
-      sp.nodes.some((n) => Math.hypot(pt.x - n.p.x, pt.y - n.p.y) <= tolerance),
-    )
-  )
-    return { kind: 'blocked' } as const
+  let nearest = endpoint ? distance(endpoint.node.p) : Infinity
+  let junction: PathNode | undefined
+  for (const sp of shape.subpaths) {
+    for (const [i, node] of sp.nodes.entries()) {
+      if (!sp.closed && (i === 0 || i === sp.nodes.length - 1)) continue
+      const d = distance(node.p)
+      if (d <= tolerance && d < nearest) {
+        nearest = d
+        junction = node
+      }
+    }
+  }
+  if (junction) return { kind: 'branch', node: junction } as const
+  if (endpoint) return { kind: 'resume', endpoint } as const
   // Editing anchors remain visible outside the board; path segments do not.
   if (board.clipToArtboard && (pt.x < 0 || pt.y < 0 || pt.x > board.size || pt.y > board.size))
     return { kind: 'empty' } as const
@@ -60,6 +99,12 @@ export function idlePenTarget(
   if (!hit || hit.distance > tolerance + (shape.style.strokeWidth ?? board.strokeWidth) / 2)
     return { kind: 'empty' } as const
   if (hit.kind === 'arc' || !(hit.t > 0 && hit.t < 1)) return { kind: 'blocked' } as const
+  const contour = shape.subpaths[hit.subpathIndex]
+  // Insertion and node selection both resolve by ID. A duplicate makes this hit ambiguous.
+  if (shape.subpaths.some((sp, i) => i !== hit.subpathIndex && sp.id === contour.id))
+    return { kind: 'blocked' } as const
+  if (!preservesRoundedGeometry(shape, contour, hit.segIndex, hit.t))
+    return { kind: 'blocked' } as const
   return { kind: 'insert', hit } as const
 }
 

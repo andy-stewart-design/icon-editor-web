@@ -1,2 +1,3 @@
 minimumReleaseAgeExclude:
-  - app-mcp@0.0.2
+  - app-mcp
+  - designer-ui

@@ -77,7 +77,12 @@ export function nearestSegment(shape: PathShape, pt: Pt): NearestSegment | null 
 // The inserted node is smooth on a curve and corner on a straight segment. On a closed subpath,
 // segIndex = nodes.length - 1 is the closing segment and the new node is appended at the end.
 // Invalid segIndex or t returns the input subpath unchanged.
-export function insertNodeAt(subpath: Subpath, segIndex: number, t: number): Subpath {
+export function insertNodeAt(
+  subpath: Subpath,
+  segIndex: number,
+  t: number,
+  nodeId?: string,
+): Subpath {
   const { nodes, closed } = subpath
   const n = nodes.length
   const segCount = closed ? n : n - 1
@@ -94,14 +99,14 @@ export function insertNodeAt(subpath: Subpath, segIndex: number, t: number): Sub
   let toNext = to
   if (seg.straight) {
     // No handles to adjust; neighbours keep their (absent) handles.
-    mid = { id: newId(), p: add(from.p, scale(sub(to.p, from.p), t)), mode: 'corner' }
+    mid = { id: nodeId ?? newId(), p: add(from.p, scale(sub(to.p, from.p), t)), mode: 'corner' }
   } else {
     // Cubic: split with bezier-js. left = [p0, l1, l2, m], right = [m, r1, r2, p3].
     const { left, right } = toBezier(seg).split(t)
     const [, l1, l2, m] = left.points
     const [, r1, r2] = right.points
     mid = {
-      id: newId(),
+      id: nodeId ?? newId(),
       p: { x: m.x, y: m.y },
       hIn: { x: l2.x, y: l2.y },
       hOut: { x: r1.x, y: r1.y },
@@ -313,7 +318,7 @@ function createHandles(
   prev: PathNode | undefined,
   next: PathNode | undefined,
 ): PathNode {
-  const out: PathNode = { id: node.id, p: node.p, mode }
+  const out: PathNode = { ...retractHandles(node), mode }
   const p = node.p
   const dN = next ? dist(p, next.p) : 0
   const dP = prev ? dist(p, prev.p) : 0

@@ -32,7 +32,7 @@ export type OverlayPrimitive =
   | { kind: 'arcOutline'; from: Pt; to: Pt; radius: number; sweep: number }
   | { kind: 'segmentOutline'; from: Pt; c1: Pt; c2: Pt; to: Pt } // Node tool: every segment of the selected shapes, as a cubic, drawn as a neutral centerline
   | { kind: 'segmentSelected'; from: Pt; c1: Pt; c2: Pt; to: Pt }
-  | { kind: 'segmentHover'; from: Pt; c1: Pt; c2: Pt; to: Pt } // Node tool: the segment under the pointer, as a cubic (c1 = from and c2 = to when straight)
+  | { kind: 'segmentHover'; from: Pt; c1: Pt; c2: Pt; to: Pt } // Node hover or live Pen segment, as a cubic (c1 = from and c2 = to when straight)
   | { kind: 'penEndpoint'; p: Pt } // Node Pen: eligible open endpoint
   | { kind: 'penResume'; p: Pt } // Node Pen: endpoint the next press would resume
   | { kind: 'closeTarget'; p: Pt } // Pen tool: ring on the first node while a click would close the path

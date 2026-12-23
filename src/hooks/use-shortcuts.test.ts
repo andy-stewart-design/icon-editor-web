@@ -767,3 +767,47 @@ describe('local clipboard shortcuts', () => {
     expect(second.store.getState().doc.boards[0].shapes).toEqual([])
   })
 })
+
+describe('Combine Paths shortcut', () => {
+  const picks = { shapeIds: ['small-interior', 'small-overflow'], nodes: [] }
+  const cmd = { metaKey: true }
+
+  it.each([cmd, { ctrlKey: true }])('combines the active board selection (%j)', (mods) => {
+    const { store, press } = setup(artboardWorkspace)
+    store.setSelection(picks)
+    expect(press('e', { ...mods, repeat: true })).toBe(true)
+    expect(store.canUndo()).toBe(false)
+    expect(press('e', mods)).toBe(true)
+    const { doc, selection } = store.getState()
+    expect(doc.boards[0].shapes).toHaveLength(1)
+    expect(doc.boards[0].shapes[0].subpaths).toEqual(
+      artboardWorkspace.boards[0].shapes.flatMap((shape) => shape.subpaths),
+    )
+    expect(doc.boards[1]).toBe(artboardWorkspace.boards[1])
+    expect(selection).toEqual({ shapeIds: ['small-interior'], nodes: [] })
+  })
+
+  it('leaves native fields, other tools, node mode, and gestures alone', () => {
+    const { store, press } = setup(artboardWorkspace)
+    store.setSelection(picks)
+    expect(press('e', cmd, new ElementStub())).toBe(false)
+    expect(press('e', { ...cmd, shiftKey: true })).toBe(false)
+    store.setUi({ mode: 'node' })
+    expect(press('e', cmd)).toBe(false)
+    store.setUi({ mode: 'shape' })
+    expect(press('e', {})).toBe(true)
+    expect(store.getState().ui.activeTool).toBe('ellipse')
+    expect(press('e', cmd)).toBe(false)
+    store.setUi({ activeTool: 'select' })
+    store.begin('Gesture')
+    expect(press('e', cmd)).toBe(false)
+    store.cancel()
+    const unbind = store.bindArtworkActivity(() => true)
+    press('e', cmd)
+    unbind()
+    store.selectBoard('small')
+    expect(press('e', cmd)).toBe(false)
+    expect(store.getState().doc).toBe(artboardWorkspace)
+    expect(store.canUndo()).toBe(false)
+  })
+})

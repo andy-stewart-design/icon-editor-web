@@ -5,6 +5,7 @@ export type NodeMode = 'corner' | 'smooth' | 'symmetric'
 
 export type PathNode = {
   id: string
+  junctionId?: string // same anchor within this shape; handles and topology remain contour-local
   p: Pt // anchor, board-local coordinates
   hIn?: Pt // incoming handle, absolute; absent = at anchor
   hOut?: Pt // outgoing handle, absolute; absent = at anchor
@@ -119,8 +120,9 @@ function checkPt(v: unknown, where: string): void {
   check(isObj(v) && isNum(v.x) && isNum(v.y), `${where}: expected finite {x, y}`)
 }
 
-function checkNode(v: unknown, where: string): void {
+function checkNode(v: unknown, where: string): asserts v is PathNode {
   check(isObj(v) && isId(v.id), `${where}: expected node with non-empty id`)
+  if (v.junctionId !== undefined) check(isId(v.junctionId), `${where}.junctionId: invalid id`)
   checkPt(v.p, `${where}.p`)
   if (v.hIn !== undefined) checkPt(v.hIn, `${where}.hIn`)
   if (v.hOut !== undefined) checkPt(v.hOut, `${where}.hOut`)
@@ -145,11 +147,22 @@ function checkShape(v: unknown, where: string): void {
   check(isObj(v) && isId(v.id), `${where}: expected shape with non-empty id`)
   check(v.type === 'path', `${where}.type: expected 'path'`)
   check(Array.isArray(v.subpaths), `${where}.subpaths: expected array`)
+  const junctions = new Map<string, Pt>()
   for (const [i, sp] of v.subpaths.entries()) {
     const w = `${where}.subpaths[${i}]`
     check(isObj(sp) && isId(sp.id), `${w}: expected subpath with non-empty id`)
     check(Array.isArray(sp.nodes), `${w}.nodes: expected array`)
-    for (const [j, n] of sp.nodes.entries()) checkNode(n, `${w}.nodes[${j}]`)
+    for (const [j, n] of sp.nodes.entries()) {
+      const nodeWhere = `${w}.nodes[${j}]`
+      checkNode(n, nodeWhere)
+      if (n.junctionId === undefined) continue
+      const anchor = junctions.get(n.junctionId)
+      check(
+        !anchor || (anchor.x === n.p.x && anchor.y === n.p.y),
+        `${nodeWhere}.junctionId: anchors in a junction must share coordinates`,
+      )
+      junctions.set(n.junctionId, n.p)
+    }
     check(typeof sp.closed === 'boolean', `${w}.closed: expected boolean`)
   }
   if (v.defaultCornerRadius !== undefined)

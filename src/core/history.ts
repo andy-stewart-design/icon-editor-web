@@ -3,6 +3,8 @@ import type { BoardContent, IconDoc, PathShape, Subpath } from './model'
 
 // Selection is UI state, not document data, so it lives beside history rather than inside the doc.
 export type NodeRef = { shapeId: string; subpathId: string; nodeId: string }
+export const nodeRefKey = ({ shapeId, subpathId, nodeId }: NodeRef): string =>
+  JSON.stringify([shapeId, subpathId, nodeId])
 // Direction matters: a two-anchor closed contour has both A→B and B→A.
 export type SegmentRef = { shapeId: string; subpathId: string; fromId: string; toId: string }
 export type Selection = { shapeIds: string[]; nodes: NodeRef[]; segment?: SegmentRef }

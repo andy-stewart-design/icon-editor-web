@@ -4,7 +4,14 @@ import type { Recipe } from '../commands'
 import type { Rect } from '../geometry/bounds'
 import { nearestVisiblePiece } from '../geometry/hit'
 import { evaluateRoundedSubpath, retainedSegment } from '../geometry/rounded-path'
-import { resolveSegment, type NodeRef, type SegmentRef, type Selection } from '../history'
+import {
+  nodeRefKey as keyOf,
+  resolveSegment,
+  type NodeRef,
+  type SegmentRef,
+  type Selection,
+} from '../history'
+import { junctionMoveRefs } from '../junctions'
 import type { BoardContent, PathNode, PathShape, Pt } from '../model'
 import type { EditorState } from '../store'
 import { snapIndicator } from './dragTool'
@@ -45,7 +52,6 @@ export type NodeHit =
     }
 
 const dist = (a: Pt, b: Pt): number => Math.hypot(a.x - b.x, a.y - b.y)
-const keyOf = (r: NodeRef): string => `${r.shapeId}\u0000${r.subpathId}\u0000${r.nodeId}`
 const sameRef = (a: NodeRef, b: NodeRef): boolean => keyOf(a) === keyOf(b)
 
 // The node under pt, in priority order: handles of selected nodes, then anchors of selected shapes, then segments of
@@ -58,14 +64,23 @@ export function hitNode(doc: BoardContent, sel: Selection, pt: Pt, zoom: number)
   const selected = new Set(sel.nodes.map(keyOf))
 
   let handle: { hit: NodeHit; d: number } | null = null
-  let anchor: { hit: NodeHit; d: number } | null = null
+  let anchor: { hit: Extract<NodeHit, { kind: 'anchor' }>; d: number; junctionId?: string } | null =
+    null
   for (const shape of shapes) {
     for (const sp of shape.subpaths) {
       for (const n of sp.nodes) {
         const ref: NodeRef = { shapeId: shape.id, subpathId: sp.id, nodeId: n.id }
         const d = dist(n.p, pt)
-        if (d <= tol && (!anchor || d < anchor.d))
-          anchor = { hit: { kind: 'anchor', ref, p: n.p }, d }
+        const preferSelectedAlias =
+          anchor &&
+          d === anchor.d &&
+          n.junctionId !== undefined &&
+          n.junctionId === anchor.junctionId &&
+          shape.id === anchor.hit.ref.shapeId &&
+          selected.has(keyOf(ref)) &&
+          !selected.has(keyOf(anchor.hit.ref))
+        if (d <= tol && (!anchor || d < anchor.d || preferSelectedAlias))
+          anchor = { hit: { kind: 'anchor', ref, p: n.p }, d, junctionId: n.junctionId }
         if (!selected.has(keyOf(ref))) continue
         for (const which of ['in', 'out'] as const) {
           const h = which === 'in' ? n.hIn : n.hOut
@@ -180,11 +195,16 @@ export function nodeOverlay(doc: BoardContent, sel: Selection): OverlayPrimitive
       c2: picked.c2,
       to: picked.to.p,
     })
-  const selected = new Set(sel.nodes.map(keyOf))
+  const selected = new Set(junctionMoveRefs(doc.shapes, sel.nodes).map(keyOf))
   for (const shape of doc.shapes) {
     if (!sel.shapeIds.includes(shape.id)) continue
+    const marked = new Set<string>()
     for (const sp of shape.subpaths) {
       for (const n of sp.nodes) {
+        if (n.junctionId !== undefined) {
+          if (marked.has(n.junctionId)) continue
+          marked.add(n.junctionId)
+        }
         const ref: NodeRef = { shapeId: shape.id, subpathId: sp.id, nodeId: n.id }
         out.push({ kind: 'anchor', p: n.p, selected: selected.has(keyOf(ref)) })
       }
@@ -208,6 +228,7 @@ type Gesture =
       refs: NodeRef[] // the selection's nodes once the press is applied
       pressed: NodeRef
       wasSelected: boolean
+      aliases: ReadonlySet<string>
       shift: boolean
       dragged: boolean
       indicator: OverlayPrimitive[]
@@ -275,12 +296,14 @@ export function createNodeTool(host: NodeHost): NodeTool {
   // The anchor moves by the delta from the press. The delta is the snapped reference point minus the press
   // reference, so the same delta moves every selected node.
   const moveNodes = (g: Extract<Gesture, { kind: 'nodes' }>, e: ToolEvent): void => {
+    const state = host.getState()
+    const moving = junctionMoveRefs(activeContent(state).shapes, g.refs)
     const snap = buildSnapFn(
-      host.getState(),
+      state,
       e.zoom,
       e.suspendSnap,
       new Set(),
-      new Set(g.refs.map((r) => r.nodeId)),
+      new Set(moving.map(keyOf)),
       new Set(g.refs.map((r) => r.shapeId)),
     )
     const s = snap({ x: g.ref.x + (e.pt.x - g.start.x), y: g.ref.y + (e.pt.y - g.start.y) })
@@ -289,12 +312,14 @@ export function createNodeTool(host: NodeHost): NodeTool {
   }
 
   const moveHandleTo = (g: Extract<Gesture, { kind: 'handle' }>, e: ToolEvent): void => {
+    const state = host.getState()
+    const aliases = junctionMoveRefs(activeContent(state).shapes, [g.ref])
     const snap = buildSnapFn(
-      host.getState(),
+      state,
       e.zoom,
       e.suspendSnap,
       new Set(),
-      new Set([g.ref.nodeId]),
+      new Set(aliases.map(keyOf)),
       new Set([g.ref.shapeId]),
     )
     const s = snap(e.pt)
@@ -371,7 +396,8 @@ export function createNodeTool(host: NodeHost): NodeTool {
       }
 
       if (hit?.kind === 'anchor') {
-        const wasSelected = selection.nodes.some((r) => sameRef(r, hit.ref))
+        const aliases = new Set(junctionMoveRefs(doc.shapes, [hit.ref]).map(keyOf))
+        const wasSelected = selection.nodes.some((r) => aliases.has(keyOf(r)))
         // Begin before the selection changes, so undo returns to the press-time selection.
         host.begin('Move nodes')
         let nodes = selection.nodes
@@ -385,6 +411,7 @@ export function createNodeTool(host: NodeHost): NodeTool {
           refs: [...nodes],
           pressed: hit.ref,
           wasSelected,
+          aliases,
           shift: e.shift,
           dragged: false,
           indicator: [],
@@ -470,14 +497,14 @@ export function createNodeTool(host: NodeHost): NodeTool {
         host.commit()
         return
       }
-      // A press with no drag is a click. Shift-click on a selected node removes it. A plain click on one node of a
+      // A press with no drag is a click. Shift-click removes all selected refs for the pressed anchor. A plain click on one node of a
       // multi-selection narrows the selection to it. Otherwise the selection stays as it is. No entry is created.
       const { selection } = host.getState()
       let after: Selection | undefined
       if (g.shift && g.wasSelected)
         after = {
           shapeIds: selection.shapeIds,
-          nodes: selection.nodes.filter((r) => !sameRef(r, g.pressed)),
+          nodes: selection.nodes.filter((r) => !g.aliases.has(keyOf(r))),
         }
       else if (!g.shift && g.wasSelected && selection.nodes.length > 1)
         after = { shapeIds: selection.shapeIds, nodes: [g.pressed] }

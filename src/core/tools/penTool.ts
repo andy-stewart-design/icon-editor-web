@@ -1,6 +1,7 @@
 import { activeContent } from '../store'
 import { drawContour, insertNode } from '../commands/nodes'
 import { moveHandle } from '../geometry/nodes'
+import { segmentBetween } from '../geometry/segments'
 import { newId } from '../ids'
 import type { PathNode, PathShape, Pt, Subpath } from '../model'
 import { toolContext, type EditorStore } from '../store'
@@ -16,7 +17,12 @@ import { DRAG_THRESHOLD_PX, HIT_TOLERANCE_PX } from './selectTool'
 import type { OverlayPrimitive, PenContext, Tool, ToolEvent, ToolHost } from './types'
 
 type Endpoint = NonNullable<ReturnType<typeof resolvePenEndpoint>>
-type Destination = { shape: PathShape; endpoint: Endpoint | null }
+type Destination = {
+  shape: PathShape
+  endpoint: Endpoint | null
+  branchSource?: PathNode
+  inserted?: true
+}
 type Targets = SnapResult['targets']
 
 // A pending first press carries its destination until release. Resuming pulls only the continuation
@@ -44,14 +50,14 @@ function withHandle(node: PathNode, handle: Pt | null): PathNode {
   }
 }
 
+// A branch has its own contour handles and is linked only on the first segment commit.
+function branchStart(p: Pt): PathNode {
+  return { id: newId(), p: { ...p }, mode: 'corner' }
+}
+
 // Single-subpath path with an empty style, so it inherits the artboard defaults. Ids come from newId().
 function committedPath(nodes: PathNode[], closed: boolean): PathShape {
   return { id: newId(), type: 'path', style: {}, subpaths: [{ id: newId(), nodes, closed }] }
-}
-
-// Preview of the path in progress. Ids are placeholders: the preview is never stored.
-function previewPath(nodes: PathNode[]): PathShape {
-  return { id: 'draft', type: 'path', style: {}, subpaths: [{ id: 'draft', nodes, closed: false }] }
 }
 
 // Shape Pen creates; Node Pen appends or extends against a fixed destination. Both share the
@@ -70,6 +76,7 @@ export function createPenTool(
   let insertion: {
     shape: PathShape
     at: Parameters<typeof insertNode>[2]
+    subpathIndex: number
     origin: Pt
     dragged: boolean
   } | null = null
@@ -166,7 +173,8 @@ export function createPenTool(
     const doc = activeContent(state)
     const command = newShape
       ? addShapeCommand('Draw path', newShape)
-      : pinned && drawContour(doc, pinned.shape, contour, pinned.endpoint?.subpath, edit)
+      : pinned &&
+        drawContour(doc, pinned.shape, contour, pinned.endpoint?.subpath, edit, pinned.branchSource)
     if (!shapeId || !command || tx) {
       finish()
       return
@@ -259,6 +267,7 @@ export function createPenTool(
           const { hit } = target
           insertion = {
             shape,
+            subpathIndex: hit.subpathIndex,
             at: {
               shapeId: shape.id,
               subpathId: shape.subpaths[hit.subpathIndex].id,
@@ -271,10 +280,11 @@ export function createPenTool(
           return
         }
         start = { shape, endpoint: target.kind === 'resume' ? target.endpoint : null }
-        if (start.endpoint) {
+        if (target.kind === 'branch') start.branchSource = target.node
+        if (target.kind === 'resume' || target.kind === 'branch') {
           press = {
             start,
-            node: start.endpoint.node,
+            node: target.kind === 'branch' ? branchStart(target.node.p) : target.endpoint.node,
             closing: false,
             origin: e.pt,
             dragged: false,
@@ -308,13 +318,33 @@ export function createPenTool(
       if (insertion) {
         if (!validate()) return
         move(e)
-        const { at, dragged } = insertion
+        const { at, dragged, subpathIndex } = insertion
         insertion = null
         const state = host.getState()
         const { selection, tx } = state
         const doc = activeContent(state)
         if (!dragged && !tx) {
-          host.dispatch(insertNode(doc, selection, at))
+          const command = insertNode(doc, selection, at)
+          const ref = command.selectionAfter?.nodes[0]
+          if (command.selectionAfter === selection || !ref) return
+          const boardId = drawingBoardId
+          transitioning = true
+          try {
+            host.dispatch(command)
+          } finally {
+            transitioning = false
+          }
+          if (!boardId || drawingBoardId !== boardId || !validate()) return
+          const shape = currentShape(at.shapeId)
+          const contour = shape?.subpaths[subpathIndex]
+          const node =
+            contour?.id === at.subpathId && contour.nodes.find((n) => n.id === ref.nodeId)
+          if (!shape || !node) return
+          // Only a subsequent point commits the branch and its junction link.
+          destination = { shape, endpoint: null, branchSource: node, inserted: true }
+          provisional = branchStart(node.p)
+          fresh = true
+          track(e)
         }
         return
       }
@@ -351,7 +381,11 @@ export function createPenTool(
       const node = p.node
       if (endpoint) commit(extendPenContour(endpoint.subpath, endpoint.end, [node], false), e)
       else if (provisional) {
-        const path = committedPath([provisional, node], false)
+        const source = destination?.branchSource
+        const first = source
+          ? { ...provisional, junctionId: source.junctionId ?? newId() }
+          : provisional
+        const path = committedPath([first, node], false)
         commit(path.subpaths[0], e, context.mode === 'shape' ? path : undefined)
       } else {
         provisional = node
@@ -419,8 +453,9 @@ export function createPenTool(
       insertion = null
       resetHover()
       if (direction === 'undo' && provisional) {
+        const consume = !destination?.inserted
         finish()
-        return true
+        if (consume) return true
       }
       transitioning = true
       return false
@@ -469,8 +504,14 @@ export function createPenTool(
             : null
       const from = placed[0]
       const to = pending ?? trailing
-      if (from && to && Math.hypot(from.p.x - to.p.x, from.p.y - to.p.y) >= 1e-9)
-        out.push({ kind: 'draft', shape: previewPath([from, to]) })
+      const segment =
+        from && to && Math.hypot(from.p.x - to.p.x, from.p.y - to.p.y) >= 1e-9
+          ? segmentBetween(0, from, to)
+          : null
+      if (segment) {
+        const { c1, c2 } = segment
+        out.push({ kind: 'segmentHover', from: segment.from.p, c1, c2, to: segment.to.p })
+      }
 
       const showClose = close && (closing || (!press && hoverNearClose))
       // Follow the pinned drawing destination during a gesture; otherwise use the
@@ -496,11 +537,11 @@ export function createPenTool(
       }
       // A cue replaces the ordinary marker at the same spot.
       if (resume) mark('penResume', resume.p)
+      if (idleTarget?.kind === 'branch') mark('nodeHover', idleTarget.node.p)
       if (projected) mark('nodeHover', projected)
       if (showClose && shape) mark('closeTarget', close.p)
       for (const n of [...placed, ...(pending ? [pending] : [])]) {
-        if (shape) mark('anchor', n.p)
-        else out.push({ kind: 'anchor', p: n.p })
+        mark('anchor', n.p)
       }
       if (idleShape) {
         for (const { closed, nodes } of idleShape.subpaths) {
@@ -543,8 +584,15 @@ export function createPenTool(
       }
 
       if (showClose && !shape) out.push({ kind: 'closeTarget', p: close.p })
-      if (targets && (!idleTarget || idleTarget.kind === 'empty'))
-        out.push(...snapIndicator(targets))
+      const snapMarks =
+        targets && (!idleTarget || idleTarget.kind === 'empty') ? snapIndicator(targets) : []
+      // Presses and close gestures already have their own markers; only add the aiming dot.
+      if (!press && !showClose && segment) {
+        const { p } = segment.to
+        if (!snapMarks.some((m) => m.kind === 'snapPoint' && m.p.x === p.x && m.p.y === p.y))
+          mark('anchor', p)
+      }
+      out.push(...snapMarks)
       return out
     },
   } satisfies Tool

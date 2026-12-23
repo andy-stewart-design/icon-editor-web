@@ -293,6 +293,51 @@ describe('node tool: selection and gestures', () => {
     expect(store.getState().history.past).toHaveLength(0)
   })
 
+  it('Shift-click clears a shared marquee marker without clearing unrelated refs', () => {
+    const p = { x: 8, y: 8 }
+    const a = n(p, { junctionId: 'junction' })
+    const b = n(p, { junctionId: 'junction' })
+    const c = n({ x: 16, y: 12 })
+    const s = shape([a, c])
+    const branch = shape([b, n({ x: 22, y: 20 })]).subpaths[0]
+    s.subpaths.push(branch)
+    const { store, tool } = setup([s], { shapeIds: [s.id], nodes: [] })
+    const selectedMarkers = () => {
+      const { doc, selection } = store.getState()
+      return nodeOverlay(contentOfFirstBoard(doc), selection).filter(
+        (item) => item.kind === 'anchor' && item.selected,
+      )
+    }
+
+    tool.pointerDown(ev(0, 0))
+    tool.pointerUp(ev(18, 14))
+    expect(store.getState().selection.nodes).toEqual([
+      refOf(s, a),
+      refOf(s, c),
+      { shapeId: s.id, subpathId: branch.id, nodeId: b.id },
+    ])
+    expect(selectedMarkers()).toHaveLength(2)
+
+    const shiftClick = (x: number, y: number) => {
+      const event = ev(x, y, { shift: true })
+      tool.pointerDown(event)
+      tool.pointerUp(event)
+    }
+    shiftClick(8, 8)
+    expect(store.getState().selection.nodes).toEqual([refOf(s, c)])
+    expect(selectedMarkers()).toEqual([{ kind: 'anchor', p: c.p, selected: true }])
+    expect(store.getState().history.past).toHaveLength(0)
+    store.dispatch(translateNodes(store.getState().selection, 1, 2))
+    const subpaths = store.getState().doc.boards[0].shapes[0].subpaths
+    expect(subpaths.map((sp) => sp.nodes[0].p)).toEqual([p, p])
+    expect(subpaths[0].nodes[1].p).toEqual({ x: 17, y: 14 })
+
+    shiftClick(17, 14)
+    expect(store.getState().selection.nodes).toEqual([])
+    shiftClick(17, 14)
+    expect(store.getState().selection.nodes).toEqual([refOf(s, c)])
+  })
+
   it('a plain empty press clears node selection, and Esc with no gesture does too', () => {
     const { s, a } = threeNodes()
     const { store, tool } = setup([s], { shapeIds: [s.id], nodes: [refOf(s, a)] })
@@ -306,6 +351,26 @@ describe('node tool: selection and gestures', () => {
 })
 
 describe('node tool: snapping while dragging', () => {
+  it('snaps a moving junction to an unrelated anchor with a reused node id', () => {
+    const p = { x: 8, y: 8 }
+    const a = n(p, { junctionId: 'junction' })
+    const b = n(p, { junctionId: 'junction' })
+    const target = n({ x: 12.3, y: 9.2 }, { id: b.id })
+    const s = shape([a, n({ x: 2, y: 2 })])
+    s.subpaths.push(
+      shape([b, n({ x: 2, y: 5 })]).subpaths[0],
+      shape([target, n({ x: 16, y: 18 })]).subpaths[0],
+    )
+    const store = createEditorStore(docWith([s]))
+    store.setSelection({ shapeIds: [s.id], nodes: [refOf(s, a)] })
+    const tool = createNodeTool(store)
+
+    tool.pointerDown(ev(8, 8))
+    tool.pointerUp(ev(12.2, 9.1))
+    const subpaths = store.getState().doc.boards[0].shapes[0].subpaths
+    expect(subpaths.map((sp) => sp.nodes[0].p)).toEqual([target.p, target.p, target.p])
+  })
+
   it("snaps the dragged anchor to the grid, not to its own shape's bounds", () => {
     const a = n({ x: 2, y: 4 })
     const b = n({ x: 10, y: 4 })

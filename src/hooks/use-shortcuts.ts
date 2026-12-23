@@ -1,4 +1,5 @@
 import { deleteArtboard, duplicateArtboard } from '../core/commands/artboards'
+import { combinePaths } from '../core/commands/combine'
 import { useEffect } from 'react'
 import {
   activeBoard,
@@ -160,6 +161,23 @@ const BINDINGS: readonly Binding[] = [
       } else if (selection.shapeIds.length > 0) {
         store.dispatch(duplicateSelection(activeContent(state), selection))
       }
+    },
+  },
+  {
+    keys: ['e'],
+    cmd: true,
+    when: (s, e) =>
+      s.ui.activeTool === 'select' &&
+      s.ui.mode === 'shape' &&
+      s.selectedBoardId === null &&
+      s.selection.shapeIds.length >= 2 &&
+      !s.tx &&
+      !isKeyboardWidget(e.target),
+    run: (store) => {
+      if (store.isArtworkBusy()) return
+      const state = store.getState()
+      const command = combinePaths(activeContent(state), state.selection)
+      if (command) store.dispatch(command)
     },
   },
   // A selected segment takes priority over deleting its owner.

@@ -1,9 +1,10 @@
 import { arcNearEdge, retainedPoint, roundedCornerShape } from '../test-fixtures/rounded-corner'
 import { contentOfFirstBoard, workspaceWithShapes } from '../test-fixtures/artboard-workspace'
 import { describe, expect, it } from 'vitest'
-import { segmentsOf } from '../geometry/segments'
+import { cutSelectedSegment, setNodePosition, translateNodes } from '../commands/nodes'
+import { evalSegment, segmentsOf } from '../geometry/segments'
 import { serializeBody } from '../serialize'
-import { createDefaultDoc, type PathShape } from '../model'
+import { createDefaultDoc, parseIconDoc, type PathShape } from '../model'
 import { createEditorStore, toolContext } from '../store'
 import { createNodeTool, nodeOverlay } from './nodeTool'
 import { createPenTool } from './penTool'
@@ -21,6 +22,8 @@ const ev = (x: number, y: number, o: Partial<ToolEvent> = {}): ToolEvent => ({
   snap: noSnap,
   ...o,
 })
+
+const penSegment = (tool: Tool) => tool.overlay().find((p) => p.kind === 'segmentHover')
 
 function bind(store: ReturnType<typeof createEditorStore>, tool: Tool) {
   store.bindHistoryInput({
@@ -57,6 +60,43 @@ describe('pen tool (AC18, AC19)', () => {
     expect(tool.hasActiveDrawing()).toBe(true)
     tool.keyDown('Enter')
     expect(tool.hasActiveDrawing()).toBe(false)
+  })
+
+  it('aims the accent segment and one circular anchor at the snapped next point', () => {
+    const { tool, store } = setup()
+    const from = { x: 4, y: 4 }
+    const to = { x: 12, y: 6 }
+    click(tool, from.x, from.y)
+    expect(penSegment(tool)).toBeUndefined()
+    expect(tool.overlay()).toEqual([{ kind: 'anchor', p: from }])
+
+    const aim = ev(11.8, 6.2, { snap: () => noSnap(to) })
+    tool.hover(aim)
+    expect(penSegment(tool)).toEqual({ kind: 'segmentHover', from, c1: from, c2: to, to })
+    expect(tool.overlay().filter((p) => p.kind === 'anchor')).toEqual([
+      { kind: 'anchor', p: from },
+      { kind: 'anchor', p: to },
+    ])
+    expect(tool.overlay().some((p) => p.kind === 'draft')).toBe(false)
+
+    tool.hover(
+      ev(11.8, 6.2, {
+        snap: () => ({ point: to, targets: { x: { kind: 'anchor', p: to }, y: null } }),
+      }),
+    )
+    expect(tool.overlay()).toContainEqual({ kind: 'snapPoint', p: to })
+    expect(tool.overlay()).not.toContainEqual({ kind: 'anchor', p: to })
+
+    tool.pointerDown(aim)
+    tool.pointerMove(ev(15, 8))
+    expect(penSegment(tool)).toMatchObject({ to, c2: { x: 9, y: 4 } })
+    expect(tool.overlay().filter((p) => p.kind === 'anchor')).toEqual([
+      { kind: 'anchor', p: from },
+      { kind: 'anchor', p: to },
+    ])
+    expect(store.getState().history.past).toHaveLength(0)
+    tool.keyDown('Escape')
+    expect(tool.overlay()).toEqual([])
   })
 
   it('keeps artwork busy between presses without a transaction until finish or retirement', () => {
@@ -168,7 +208,7 @@ const click = (tool: Tool, x: number, y: number, options?: Partial<ToolEvent>) =
   tool.pointerUp(event)
 }
 
-function seeded(mode: 'node' | 'shape' = 'node') {
+function seeded(mode: 'node' | 'shape' = 'node', duplicateContourIds = false) {
   const a: PathShape = {
     id: 'a',
     type: 'path',
@@ -191,7 +231,7 @@ function seeded(mode: 'node' | 'shape' = 'node') {
         ],
       },
       {
-        id: 'closed',
+        id: duplicateContourIds ? 'curve' : 'closed',
         closed: true,
         nodes: [
           { id: 'closedHead', p: { x: 2, y: 14 }, mode: 'corner' },
@@ -242,6 +282,17 @@ describe('Pen drawing contexts', () => {
     expect(serializeBody(contentOfFirstBoard(doc))).toContain('<path d="M2 2L5 9"/>')
   })
 
+  it('reuses an existing Node Pen marker at the end of the aiming segment', () => {
+    const { tool } = seeded()
+    click(tool, 12, 2)
+    const to = { x: 22, y: 8 }
+    tool.hover(ev(to.x, to.y))
+    expect(penSegment(tool)).toMatchObject({ from: { x: 12, y: 2 }, to })
+    expect(
+      tool.overlay().filter((p) => p.kind === 'anchor' && p.p.x === to.x && p.p.y === to.y),
+    ).toEqual([{ kind: 'anchor', p: to }])
+  })
+
   it.each(['head', 'tail'] as const)(
     'extends the curved %s and preserves the original segment',
     (end) => {
@@ -255,8 +306,7 @@ describe('Pen drawing contexts', () => {
       tool.pointerUp(start) // a plain resume click leaves geometry unchanged
       tool.pointerDown(ev(7, 8))
       tool.pointerMove(ev(8, 10))
-      const draft = tool.overlay().find((p) => p.kind === 'draft')
-      expect(draft?.shape.subpaths[0].nodes).toHaveLength(2)
+      expect(penSegment(tool)).toMatchObject({ from: { x, y: 2 }, to: { x: 7, y: 8 } })
       tool.pointerUp(ev(8, 10))
       tool.keyDown('Enter')
       const after = store.getState().doc
@@ -419,7 +469,7 @@ describe('Pen drawing contexts', () => {
     expect(shape.subpaths[1]).toBe(original)
   })
 
-  it('shows open interior and closed anchors without making them interactive', () => {
+  it('links branches at open interior and closed anchors without changing the source geometry', () => {
     const { store, tool } = seeded()
     store.updateDoc('Seed interior', (d) => {
       d.shapes[0].subpaths[0].nodes.splice(1, 0, {
@@ -437,18 +487,49 @@ describe('Pen drawing contexts', () => {
       { kind: 'anchor', p: { x: 2, y: 14 } },
       { kind: 'anchor', p: { x: 12, y: 14 } },
     ])
-    const { doc } = store.getState()
-    for (const [x, y] of [
-      [7, 2],
-      [2, 14],
+    for (const [x, y, index] of [
+      [7, 2, 0],
+      [2, 14, 2],
     ]) {
+      store.setUi({ activeTool: 'pen' })
+      const { doc } = store.getState()
+      const original = doc.boards[0].shapes[0].subpaths[index]
+      const junction = original.nodes.find((n) => n.p.x === x && n.p.y === y)!
       tool.hover?.(ev(x, y))
-      expect(tool.overlay().some((p) => p.kind === 'penResume' || p.kind === 'nodeHover')).toBe(
-        false,
+      expect(tool.overlay()).toContainEqual({ kind: 'nodeHover', p: junction.p })
+      click(tool, x, y, { snap: () => noSnap({ x: 18, y: 8 }) })
+      expect(tool.hasActiveDrawing()).toBe(true)
+      expect(store.getState().doc).toBe(doc)
+      const end = { x, y: y + 4 }
+      tool.hover?.(ev(end.x, end.y))
+      expect(penSegment(tool)).toMatchObject({ from: junction.p, to: end })
+      click(tool, end.x, end.y)
+      tool.pointerDown(ev(20, 20))
+      tool.keyDown('Escape')
+      tool.pointerUp(ev(20, 20))
+      expect(tool.hasActiveDrawing()).toBe(false)
+      const after = store.getState().doc.boards[0].shapes
+      expect(after).toHaveLength(2)
+      const source = after[0].subpaths[index]
+      const branch = after[0].subpaths.at(-1)!
+      expect(branch.nodes.map((n) => n.p)).toEqual([junction.p, end])
+      expect(branch.nodes[0].id).not.toBe(junction.id)
+      const junctionId = branch.nodes[0].junctionId
+      expect(junctionId).toEqual(expect.any(String))
+      expect(source.nodes).toEqual(
+        original.nodes.map((node) => (node === junction ? { ...node, junctionId } : node)),
       )
-      click(tool, x, y)
+      store.setUi({ activeTool: 'select' })
+      const nodeTool = createNodeTool(store)
+      nodeTool.pointerDown(ev(x, y))
+      nodeTool.pointerUp(ev(x + 1, y + 1, { suspendSnap: true }))
+      const moved = store.getState().doc.boards[0].shapes[0].subpaths
+      expect(moved[index].nodes.find((node) => node.id === junction.id)?.p).toEqual({
+        x: x + 1,
+        y: y + 1,
+      })
+      expect(moved.at(-1)?.nodes.map((node) => node.p)).toEqual([{ x: x + 1, y: y + 1 }, end])
     }
-    expect(store.getState().doc).toBe(doc)
   })
 
   it('still allows a disconnected contour over an unselected shape', () => {
@@ -477,17 +558,29 @@ describe('Pen drawing contexts', () => {
       expect(sp.nodes[1].p).toEqual({ x: 7, y: projectedY })
       expect(sp.nodes[1].mode).toBe(index === 0 ? 'smooth' : 'corner')
       const marker = { kind: 'anchor', p: sp.nodes[1].p }
-      expect(tool.overlay().filter((p) => p.kind === 'anchor' && p.p === sp.nodes[1].p)).toEqual([
-        marker,
-      ])
-      expect(tool.overlay().some((p) => p.kind === 'draft')).toBe(false)
-      tool.hover?.(e)
-      expect(tool.overlay()).toContainEqual(marker)
+      expect(
+        tool.overlay().filter((p) => p.kind === 'anchor' && p.p.x === 7 && p.p.y === projectedY),
+      ).toEqual([marker])
+      expect(tool.hasActiveDrawing()).toBe(true)
+      expect(penSegment(tool)).toMatchObject({ from: sp.nodes[1].p, to: { x: 18, y: 8 } })
+      if (index === 0) {
+        const [source] = segmentsOf(doc.boards[0].shapes[0].subpaths[0])
+        for (const [i, half] of segmentsOf(sp).entries()) {
+          const expected = evalSegment(source, (i + 0.3) / 2)
+          expect(evalSegment(half, 0.3)).toEqual({
+            x: expect.closeTo(expected.x),
+            y: expect.closeTo(expected.y),
+          })
+        }
+      }
       tool.hover?.(ev(22, 22))
       expect(tool.overlay()).toContainEqual(marker)
       expect(selection.nodes[0].nodeId).toBe(sp.nodes[1].id)
       expect(toolContext(ui)).toBe('node-pen')
       expect(history.past.at(-1)?.label).toBe('Insert node')
+      tool.keyDown('Escape')
+      expect(tool.hasActiveDrawing()).toBe(false)
+      expect(store.getState().doc).toBe(after)
     }
     expect(store.getState().history.past).toHaveLength(2)
     store.undo()
@@ -495,6 +588,161 @@ describe('Pen drawing contexts', () => {
     expect(tool.overlay()).toContainEqual({ kind: 'anchor', p: { x: 7, y: 4.25 } })
     store.undo()
     expect(tool.overlay()).not.toContainEqual({ kind: 'anchor', p: { x: 7, y: 4.25 } })
+    expect(store.getState().doc).toBe(doc)
+  })
+
+  it('blocks segment insertion when the hit contour ID also addresses an earlier contour', () => {
+    const { store, tool, doc } = seeded('node', true)
+    const event = ev(7, 14)
+    tool.hover?.(event)
+    expect(tool.overlay()).not.toContainEqual({ kind: 'nodeHover', p: event.pt })
+    tool.pointerDown(event)
+    tool.pointerUp(event)
+    expect(store.getState().doc).toBe(doc)
+    expect(store.getState().history.past).toHaveLength(0)
+    expect(tool.hasActiveDrawing()).toBe(false)
+  })
+
+  it('draws from an inserted junction and keeps insertion and the first branch segment separately undoable', () => {
+    const { store, tool, doc } = seeded()
+    click(tool, 7, 4.25)
+    const inserted = store.getState().doc
+    const junction = inserted.boards[0].shapes[0].subpaths[0].nodes[1]
+    click(tool, 7, 9)
+    const drawn = store.getState().doc
+    const branch = drawn.boards[0].shapes[0].subpaths.at(-1)!
+    expect(branch.nodes.map((n) => n.p)).toEqual([junction.p, { x: 7, y: 9 }])
+    expect(branch.nodes[0]).toMatchObject({ mode: 'corner' })
+    expect(branch.nodes[0].hOut).toBeUndefined()
+    expect(branch.nodes[0].id).not.toBe(junction.id)
+    tool.keyDown('Escape')
+    store.undo()
+    expect(store.getState().doc).toBe(inserted)
+    store.undo()
+    expect(store.getState().doc).toBe(doc)
+    store.redo()
+    expect(store.getState().doc).toBe(inserted)
+    store.redo()
+    expect(store.getState().doc).toBe(drawn)
+  })
+
+  it('moves a split junction and every attached arm live, but not unrelated coincident nodes', () => {
+    const { store, tool } = seeded()
+    click(tool, 7, 4.25)
+    click(tool, 7, 9)
+    tool.keyDown('Escape')
+    // Resume at the open branch head as before. It becomes an interior node,
+    // so Pen can then start another branch from the original junction.
+    click(tool, 7, 4.25)
+    click(tool, 7, 1)
+    tool.keyDown('Escape')
+    click(tool, 7, 4.25)
+    click(tool, 10, 9)
+    tool.keyDown('Escape')
+    store.updateDoc('Add unrelated coincident anchor', (d) => {
+      d.shapes[0].subpaths.push({
+        id: 'independent',
+        closed: false,
+        nodes: [
+          { id: 'coincident', p: { x: 7, y: 4.25 }, mode: 'corner' },
+          { id: 'far', p: { x: 18, y: 12 }, mode: 'corner' },
+        ],
+      })
+    })
+    const { doc, selection } = store.getState()
+    const persisted = parseIconDoc(JSON.parse(JSON.stringify(doc)))
+    if (persisted.kind !== 'ok') throw new Error(persisted.kind)
+    const reloaded = createEditorStore(persisted.doc)
+    reloaded.setSelection(selection)
+    reloaded.setUi({ mode: 'node', activeTool: 'select' })
+    const read = () => reloaded.getState().doc.boards[0].shapes[0].subpaths
+    const initial = read()
+    const nodeTool = createNodeTool(reloaded)
+    nodeTool.pointerDown(ev(7, 4.25))
+    const to = ev(7.3, 5.25, { suspendSnap: true })
+    nodeTool.pointerMove(to)
+    const live = read()
+    for (const index of [0, 3, 4]) {
+      const movedIndex = index === 4 ? 0 : 1
+      expect(live[index].nodes[movedIndex].p).toEqual(to.pt)
+      for (const [i, node] of initial[index].nodes.entries()) {
+        if (i !== movedIndex) expect(live[index].nodes[i]).toEqual(node)
+      }
+    }
+    expect(live[0].nodes[1].hOut).toEqual({ x: 9.3, y: 5.25 })
+    expect(live[3].nodes[1].hOut).toBeUndefined()
+    expect(live[5]).toBe(initial[5])
+    nodeTool.pointerUp(to)
+    expect(read()).toEqual(live)
+    reloaded.undo()
+    expect(read()).toBe(initial)
+    reloaded.redo()
+    expect(read()).toEqual(live)
+
+    // Marquee selects all aliases; nudge each once. Inspector can also edit via one alias.
+    nodeTool.pointerDown(ev(4, 7))
+    nodeTool.pointerUp(ev(7.8, 4.8))
+    const picked = reloaded.getState().selection
+    expect(picked.nodes).toHaveLength(3)
+    reloaded.dispatch(translateNodes(picked, 1, 2))
+    const linked = () => [read()[0].nodes[1], read()[3].nodes[1], read()[4].nodes[0]]
+    expect(linked().map((node) => node.p)).toEqual(Array(3).fill({ x: 8.3, y: 7.25 }))
+    reloaded.dispatch(setNodePosition({ ...picked, nodes: picked.nodes.slice(-1) }, { x: 9 }))
+    expect(linked().map((node) => node.p)).toEqual(Array(3).fill({ x: 9, y: 7.25 }))
+  })
+
+  it('snaps a dragged junction to the grid instead of its own stationary alias', () => {
+    const { store, tool } = seeded()
+    click(tool, 7, 4.25)
+    click(tool, 7, 9)
+    tool.keyDown('Escape')
+    const nodeTool = createNodeTool(store)
+    nodeTool.pointerDown(ev(7, 4.25))
+    nodeTool.pointerMove(ev(7.25, 4.5))
+    // A non-excluded alias is inside the snap tolerance and would pin both axes.
+    const subpaths = store.getState().doc.boards[0].shapes[0].subpaths
+    expect(subpaths[0].nodes[1].p).toEqual({ x: 7.5, y: 4.5 })
+    expect(subpaths.at(-1)?.nodes[0].p).toEqual({ x: 7.5, y: 4.5 })
+    nodeTool.pointerUp(ev(7.25, 4.5))
+  })
+
+  it('drops an orphaned link after cutting the only branch segment, and restores it on undo', () => {
+    const { store, tool } = seeded()
+    click(tool, 7, 4.25)
+    click(tool, 7, 9)
+    tool.keyDown('Escape')
+    store.setUi({ activeTool: 'select' })
+    const nodeTool = createNodeTool(store)
+    click(nodeTool, 7, 7)
+    const sel = store.getState().selection
+    expect(sel.segment).toBeDefined()
+    store.dispatch(cutSelectedSegment(sel))
+    const links = () =>
+      store
+        .getState()
+        .doc.boards[0].shapes[0].subpaths.flatMap((sp) =>
+          sp.nodes.flatMap((node) => (node.junctionId ? [node.junctionId] : [])),
+        )
+    expect(links()).toEqual([])
+    store.undo()
+    expect(links()).toEqual(Array(2).fill(expect.any(String)))
+    expect(new Set(links()).size).toBe(1)
+  })
+
+  it('does not store a link on insertion or Escape before placing the branch', () => {
+    const { store, tool } = seeded()
+    click(tool, 7, 4.25)
+    const inserted = store.getState().doc
+    tool.keyDown('Escape')
+    expect(store.getState().doc).toBe(inserted)
+    expect(inserted.boards[0].shapes[0].subpaths[0].nodes[1]).not.toHaveProperty('junctionId')
+  })
+
+  it('undoes an insertion directly when no branch segment has been placed', () => {
+    const { store, tool, doc } = seeded()
+    click(tool, 7, 4.25)
+    store.undo()
+    expect(tool.hasActiveDrawing()).toBe(false)
     expect(store.getState().doc).toBe(doc)
   })
 
@@ -735,12 +983,13 @@ describe('Pen drawing contexts', () => {
     const open = store.getState().doc
     tool.pointerDown(ev(4, 4))
     tool.pointerMove(ev(6, 5))
-    const draft = tool.overlay().find((p) => p.kind === 'draft')?.shape.subpaths[0]
-    expect(draft?.nodes.map((n) => n.p)).toEqual([
-      { x: 10, y: 9 },
-      { x: 4, y: 4 },
-    ])
-    expect(draft?.closed).toBe(false)
+    expect(penSegment(tool)).toMatchObject({
+      from: { x: 10, y: 9 },
+      to: { x: 4, y: 4 },
+      c2: { x: 2, y: 3 },
+    })
+    expect(tool.overlay()).toContainEqual({ kind: 'closeTarget', p: { x: 4, y: 4 } })
+    expect(tool.overlay()).not.toContainEqual({ kind: 'anchor', p: { x: 4, y: 4 } })
     tool.pointerUp(ev(6, 5))
     const contour = store.getState().doc.boards[0].shapes[0].subpaths[0]
     expect(contour.closed).toBe(true)
@@ -778,7 +1027,7 @@ describe('Pen drawing contexts', () => {
     store.redo()
     expect(contour().closed).toBe(true)
     expect(tool.overlay()).toContainEqual({ kind: 'anchor', p: { x: 7, y: 8 } })
-    expect(tool.overlay().some((p) => p.kind === 'draft' || p.kind === 'handle')).toBe(false)
+    expect(tool.overlay().some((p) => p.kind === 'segmentHover' || p.kind === 'handle')).toBe(false)
   })
 })
 
@@ -795,10 +1044,10 @@ describe('saved continuation handles', () => {
     const down = () => tool.pointerDown(ev(node.p.x, node.p.y))
     const contour = () => store.getState().doc.boards[0].shapes[0].subpaths[0]
     const history = () => store.getState().history.past.length
-    const preview = () => tool.overlay().find((p) => p.kind === 'draft')
+    const preview = () => penSegment(tool)
     const checkPreview = () => {
       tool.hover?.(ev(node.p.x, 11))
-      expect(preview()?.shape.subpaths[0].nodes[0].hOut).toEqual(snapped)
+      expect(preview()?.c1).toEqual(snapped)
     }
 
     down()
@@ -831,7 +1080,7 @@ describe('saved continuation handles', () => {
     checkPreview()
     store.undo()
     tool.hover?.(ev(node.p.x, 11))
-    expect(preview()?.shape.subpaths[0].nodes[0].hOut).toBeUndefined()
+    expect(preview()?.c1).toEqual(node.p)
     store.redo()
     checkPreview()
     store.redo()
@@ -883,9 +1132,7 @@ describe('saved continuation handles', () => {
     expect(store.getState().doc.boards[0].shapes[0].style).toBe(a.style)
     expect(store.getState().doc.boards[0].shapes[1]).toBe(b)
     expect(store.getState().history.past).toHaveLength(1)
-    expect(
-      tool.overlay().find((item) => item.kind === 'draft')?.shape.subpaths[0].nodes[0].hOut,
-    ).toEqual(release.pt)
+    expect(penSegment(tool)?.c1).toEqual(release.pt)
     click(tool, release.pt.x, release.pt.y)
     expect(contour().nodes).toHaveLength(3)
     store.undo()
@@ -922,8 +1169,11 @@ describe('saved continuation handles', () => {
 })
 
 describe('new Pen point handle modes', () => {
-  const draftNode = (tool: Tool) =>
-    tool.overlay().find((p) => p.kind === 'draft')?.shape.subpaths[0].nodes[1]
+  const expectHandles = (tool: Tool, hIn: ToolEvent['pt'], hOut: ToolEvent['pt']) => {
+    const segment = penSegment(tool)
+    expect(segment?.c2).toEqual(hIn)
+    expect(tool.overlay()).toContainEqual({ kind: 'handle', from: segment?.to, to: hOut })
+  }
 
   it('cycles only above threshold, using snapped geometry without writing history until release', () => {
     const { tool, store } = setup()
@@ -933,16 +1183,15 @@ describe('new Pen point handle modes', () => {
     tool.pointerUp(ev(4.1, 4))
     tool.pointerDown(ev(12, 4))
     tool.pointerMove(ev(16, 5, { snap: () => noSnap({ x: 16, y: 4 }) }))
-    expect(draftNode(tool)).toMatchObject({ hIn: { x: 8, y: 4 }, hOut: { x: 16, y: 4 } })
+    expectHandles(tool, { x: 8, y: 4 }, { x: 16, y: 4 })
     expect(tool.cycleHandleMode?.()).toBe(true)
     tool.pointerMove(ev(12, 12))
-    expect(draftNode(tool)).toMatchObject({ hIn: { x: 12, y: 0 }, hOut: { x: 12, y: 12 } })
+    expectHandles(tool, { x: 12, y: 0 }, { x: 12, y: 12 })
     tool.cycleHandleMode?.()
     tool.pointerMove(ev(14, 4))
-    expect(draftNode(tool)).toMatchObject({ hIn: { x: 12, y: 0 }, hOut: { x: 14, y: 4 } })
+    expectHandles(tool, { x: 12, y: 0 }, { x: 14, y: 4 })
     tool.cycleHandleMode?.()
-    const draft = draftNode(tool)
-    expect(draft).toMatchObject({ hIn: { x: 10, y: 4 }, hOut: { x: 14, y: 4 } })
+    expectHandles(tool, { x: 10, y: 4 }, { x: 14, y: 4 })
     expect(store.getState().history.past).toHaveLength(0)
     tool.pointerUp(ev(14, 4))
     const { doc, history } = store.getState()
@@ -950,7 +1199,7 @@ describe('new Pen point handle modes', () => {
     const [first, second] = doc.boards[0].shapes[0].subpaths[0].nodes
     expect(first.mode).toBe('corner')
     expect(first.hOut).toBeUndefined()
-    expect(second).toEqual(draft)
+    expect(second).toMatchObject({ mode: 'symmetric', hIn: { x: 10, y: 4 }, hOut: { x: 14, y: 4 } })
     expect(tool.cycleHandleMode?.()).toBe(false)
   })
 
@@ -963,14 +1212,13 @@ describe('new Pen point handle modes', () => {
     tool.cycleHandleMode?.()
     tool.cycleHandleMode?.()
     tool.pointerMove(ev(7, 12))
-    const draft = draftNode(tool)
-    expect(draft).toMatchObject({ mode: 'corner', hIn: { x: 5, y: 8 }, hOut: { x: 7, y: 12 } })
+    expectHandles(tool, { x: 5, y: 8 }, { x: 7, y: 12 })
     expect(store.getState().history.past).toHaveLength(0)
     tool.pointerUp(ev(7, 12))
-    expect(store.getState().doc.boards[0].shapes[0].subpaths[0].nodes[0]).toEqual({
-      ...draft,
-      hIn: draft?.hOut,
-      hOut: draft?.hIn,
+    expect(store.getState().doc.boards[0].shapes[0].subpaths[0].nodes[0]).toMatchObject({
+      mode: 'corner',
+      hIn: { x: 7, y: 12 },
+      hOut: { x: 5, y: 8 },
     })
     expect(store.getState().history.past).toHaveLength(1)
   })

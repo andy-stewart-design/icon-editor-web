@@ -17,6 +17,7 @@
     "@base-ui/react": "^1.9.0",
     "app-mcp": "0.0.2",
     "bezier-js": "^6.1.4",
+    "designer-ui": "^0.0.0",
     "immer": "^11.2.10",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

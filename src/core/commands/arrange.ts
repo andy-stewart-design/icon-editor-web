@@ -5,6 +5,12 @@ import type { BoardContent, PathShape } from '../model'
 
 // Deep copy with fresh ids for the shape, its subpaths and its nodes.
 export function cloneWithNewIds(shape: PathShape): PathShape {
+  const junctions = new Map<string, string>()
+  const cloneJunction = (id: string) => {
+    const next = junctions.get(id) ?? newId()
+    junctions.set(id, next)
+    return next
+  }
   return {
     ...shape,
     id: newId(),
@@ -15,6 +21,7 @@ export function cloneWithNewIds(shape: PathShape): PathShape {
       nodes: sp.nodes.map((n) => ({
         ...n,
         id: newId(),
+        ...(n.junctionId !== undefined && { junctionId: cloneJunction(n.junctionId) }),
         p: { ...n.p },
         ...(n.hIn && { hIn: { ...n.hIn } }),
         ...(n.hOut && { hOut: { ...n.hOut } }),
